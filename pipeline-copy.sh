@@ -18,6 +18,19 @@ GOT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${TO}.new/Contents
   echo "the copy does not carry ${ID}" >&2
   exit 1
 }
+# the copy reads its own preferences under its own identifier, so it starts with none of the owner's sound picks and
+# every practice video it exports is silent while exiting 0: carry the picks over from the installed app
+PICKS=playback.mixer.rememberedTrackInputs
+SOURCE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${FROM}/Contents/Info.plist")
+VALUE=$(defaults read "${SOURCE_ID}" "${PICKS}" 2> /dev/null) || {
+  echo "${SOURCE_ID} holds no ${PICKS}: open the installed app, pick each track's sound once, then copy again" >&2
+  exit 1
+}
+defaults write "${ID}" "${PICKS}" -string "${VALUE}"
+[ "$(defaults read "${ID}" "${PICKS}")" = "${VALUE}" ] || {
+  echo "${ID} did not take ${PICKS}" >&2
+  exit 1
+}
 rm -rf "${TO}"
 mv "${TO}.new" "${TO}"
 echo ok
