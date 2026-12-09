@@ -36,17 +36,18 @@ for score in "$@"; do
       now=$(date +%s)
       [ "${now}" -le "${deadline}" ] || {
         echo "${want} launch ${launch}: no window showing the score within 60 s"
-        wrong=$((wrong + 1))
-        break
+        sh "${HERE}/quit-app.sh" "${pid}"
+        rm -rf "${fresh}"
+        exit 1
       }
       sleep 1
     done
     osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${pid}) to true" \
-      -e 'delay 1' > /dev/null 2>&1 || true
+      -e 'delay 1' > /dev/null
     seen=""
     for _ in 1 2 3 4; do
       sleep 2
-      title=$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is ${pid}) to get name of menu bar item 2 of menu bar 1" 2>&1 || true)
+      title=$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is ${pid}) to get name of menu bar item 2 of menu bar 1")
       readings=$((readings + 1))
       seen="${seen} ${title}"
       [ "${title}" = "${want}" ] || wrong=$((wrong + 1))

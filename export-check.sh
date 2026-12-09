@@ -6,9 +6,9 @@ set -e
 # the app alone gets an empty home and its own temp folder, where MuseScore keeps the socket its instances find each
 # other by, so it never reads the owner's data or reaches the owner's open app; the shell keeps its own, which
 # osascript and quit-app.sh need to address the app
+BINARY=${1:?usage: export-check.sh <mscore binary> <score>}
+SCORE=${2:?usage: export-check.sh <mscore binary> <score>}
 APP_HOME=$(mktemp -d)
-BINARY=$1
-SCORE=$2
 sh "$(dirname -- "$0")/tools/test-app.sh" "${BINARY}" "${SCORE}"
 OUT=$(mktemp -d)
 failed=""

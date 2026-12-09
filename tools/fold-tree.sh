@@ -3,8 +3,8 @@
 # so release.sh finds the tree current and compiles incrementally instead of cloning afresh.
 # usage: fold-tree.sh <build tree> <mslite checkout>
 set -eu
-SRC=$1
-HERE=$2
+SRC=${1:?usage: fold-tree.sh <build tree> <mslite checkout>}
+HERE=${2:?usage: fold-tree.sh <build tree> <mslite checkout>}
 cd "${SRC}"
 subject=$(git log --format=%s -1)
 [ "${subject}" = "muse: patch set and release script" ] || {

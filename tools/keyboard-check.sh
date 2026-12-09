@@ -17,8 +17,17 @@ mkdir -p "${OUT}"
 FRESH=$(mktemp -d)
 HOME="${FRESH}" TMPDIR="${FRESH}" "${BINARY}" "${SCORE}" < /dev/null > "${OUT}/app.log" 2>&1 &
 PID=$!
-trap 'sh "${HERE}/quit-app.sh" "${PID}" > /dev/null 2>&1 || true; rm -rf "${FRESH}"' EXIT
-window() { swift "${HERE}/tools/windows.swift" "${PID}" | awk '$1 == "layer" && $2 == 0 && $4 == "onscreen=true"' | head -1; }
+cleanup() {
+  result=$?
+  sh "${HERE}/quit-app.sh" "${PID}" || result=$?
+  rm -rf "${FRESH}" || result=$?
+  exit "${result}"
+}
+trap cleanup EXIT
+window() {
+  rows=$(swift "${HERE}/tools/windows.swift" "${PID}")
+  printf '%s\n' "${rows}" | awk '$(1) == "layer" && $(2) == 0 && $(4) == "onscreen=true" {print; exit}'
+}
 now=$(date +%s)
 deadline=$((now + 60))
 while :; do
@@ -39,12 +48,12 @@ menu="tell application \"System Events\" to tell (first process whose unix id is
 size=$(printf '%s\n' "${main}" | awk '{print $3}')
 origin=$(printf '%s\n' "${main}" | sed -E 's/.* at=([0-9.]+),([0-9.]+).*/\1 \2/')
 spot_x=$(printf '%s %s\n' "${size}" "${origin}" | awk -F'[x ]' '{printf "%d", $3 + $1 * 0.985}')
-spot_y=$(printf '%s %s\n' "${size}" "${origin}" | awk -F'[x ]' '{printf "%d", $4 + $2 * 0.9}')
+spot_y=$(printf '%s %s\n' "${size}" "${origin}" | awk -F'[x ]' '{printf "%d", $(4) + $(2) * 0.9}')
 focus() {
   swift "${HERE}/tools/click.swift" "${spot_x}" "${spot_y}"
   sleep 1
 }
-key() { osascript -e "${front}" -e 'delay 0.5' -e "tell application \"System Events\" to $1" < /dev/null > /dev/null; }
+key() { osascript -e "${front}" -e 'delay 0.5' -e "tell application \"System Events\" to ${1:?usage: key <AppleScript command>}" < /dev/null > /dev/null; }
 osascript -e "${front}" -e 'delay 1' -e "${menu}" -e 'delay 2' < /dev/null > /dev/null
 focus
 key "key code 49"

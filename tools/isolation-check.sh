@@ -9,8 +9,8 @@ set -eu
   echo "usage: isolation-check.sh <mscore binary> <score>" >&2
   exit 2
 }
-BINARY=$1
-SCORE=$2
+BINARY=${1:?usage: isolation-check.sh <mscore binary> <score>}
+SCORE=${2:?usage: isolation-check.sh <mscore binary> <score>}
 script_dir=$(dirname -- "$0")
 HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
 sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
@@ -25,25 +25,25 @@ while [ -z "${log}" ]; do
   now=$(date +%s)
   [ "${now}" -le "${deadline}" ] || {
     echo "the listening copy wrote no log within 60 s" >&2
-    kill "${LISTENER}" 2> /dev/null || true
+    if kill -0 "${LISTENER}" 2> /dev/null; then kill "${LISTENER}"; fi
     exit 1
   }
   log=$(/usr/bin/find "${LISTENER_HOME}/mslite/logs" -name '*.log' 2> /dev/null | head -1)
   sleep 1
 done
 sleep 10
-messages() { grep -c "MultiProcessProvider::onMsg" "${log}" || true; }
+messages() { awk '/MultiProcessProvider::onMsg/ {count++} END {print count+0}' "${log}"; }
 start=$(messages)
 HOME="${SHARED_HOME}" "${BINARY}" "${SCORE}" < /dev/null > /dev/null 2>&1 &
 SHARED=$!
 sleep 20
-sh "${HERE}/quit-app.sh" "${SHARED}" > /dev/null 2>&1 || true
+sh "${HERE}/quit-app.sh" "${SHARED}"
 sleep 2
 shared=$(messages)
-sh "${HERE}/tools/fresh-launch.sh" "${BINARY}" "${SCORE}" > /dev/null 2>&1 || true
+sh "${HERE}/tools/fresh-launch.sh" "${BINARY}" "${SCORE}"
 sleep 2
 isolated=$(messages)
-sh "${HERE}/quit-app.sh" "${LISTENER}" > /dev/null 2>&1 || true
+sh "${HERE}/quit-app.sh" "${LISTENER}"
 rm -rf "${LISTENER_HOME}" "${SHARED_HOME}"
 if [ "${shared}" -le "${start}" ]; then
   echo "the control failed: a launch sharing the temp folder sent the listener nothing (${start} then ${shared})" >&2

@@ -6,9 +6,9 @@ set -e
 # the app alone gets an empty home and its own temp folder, where MuseScore keeps the socket its instances find each
 # other by, so it never reads the owner's data or reaches the owner's open app; the shell keeps its own, which
 # osascript and quit-app.sh need to address the app
+BINARY=${1:?usage: net-check.sh <mscore binary> <score> [seconds]}
+SCORE=${2:?usage: net-check.sh <mscore binary> <score> [seconds]}
 APP_HOME=$(mktemp -d)
-BINARY=$1
-SCORE=$2
 script_dir=$(dirname -- "$0")
 sh "${script_dir}/tools/test-app.sh" "${BINARY}" "${SCORE}"
 SECONDS_TO_WATCH=${3:-45}
@@ -32,7 +32,11 @@ while :; do
     rm -f "${FOUND}"
     exit 1
   }
-  lsof -nP -a -p "${PID}" -i 2> /dev/null | awk 'NR > 1 && $9 !~ /^(127\.0\.0\.1|\[::1\]|localhost|\*)/' >> "${FOUND}" || true
+  sockets=$(lsof -nP -p "${PID}") || {
+    echo "network check: lsof failed for ${PID}; socket absence is unproven" >&2
+    exit 1
+  }
+  printf '%s\n' "${sockets}" | awk '$5 ~ /^(IPv4|IPv6)$/ && $9 !~ /^(127\.0\.0\.1|\[::1\]|localhost|\*)/' >> "${FOUND}"
   samples=$((samples + 1))
   sleep 1
 done

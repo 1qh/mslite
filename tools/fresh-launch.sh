@@ -10,8 +10,8 @@ set -eu
   echo "usage: fresh-launch.sh <mscore binary> <score>" >&2
   exit 2
 }
-BINARY=$1
-SCORE=$2
+BINARY=${1:?usage: fresh-launch.sh <mscore binary> <score>}
+SCORE=${2:?usage: fresh-launch.sh <mscore binary> <score>}
 HERE=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
 FRESH=$(mktemp -d)
@@ -27,15 +27,16 @@ while [ -z "${log}" ]; do
   sleep 1
 done
 if [ -z "${log}" ]; then
-  kill "${PID}" 2> /dev/null || true
+  if kill -0 "${PID}" 2> /dev/null; then kill "${PID}"; fi
   rm -rf "${FRESH}"
   echo "the app wrote no log within 60 s" >&2
   exit 1
 fi
 sleep 20
-failed=$(grep -c "Failed to load main qml" "${log}" || true)
-windows=$(swift "${HERE}/tools/windows.swift" "${PID}" | awk '$1 == "layer" && $2 == 0 && $4 == "onscreen=true"')
-count=$(printf '%s' "${windows}" | grep -c . || true)
+failed=$(awk '/Failed to load main qml/ {count++} END {print count+0}' "${log}")
+rows=$(swift "${HERE}/tools/windows.swift" "${PID}")
+windows=$(printf '%s\n' "${rows}" | awk '$1 == "layer" && $2 == 0 && $4 == "onscreen=true"')
+count=$(printf '%s\n' "${windows}" | awk 'NF {count++} END {print count+0}')
 quit=0
 sh "${HERE}/quit-app.sh" "${PID}" || quit=$?
 rm -rf "${FRESH}"

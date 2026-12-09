@@ -62,6 +62,8 @@ def served(binary: str, jobs: list[tuple[pathlib.Path, pathlib.Path]], folder: p
 
 
 def main() -> None:
+    if len(sys.argv) < 4:
+        sys.exit("usage: prove.py <mscore binary> <out dir> <score.mscz>...")
     binary, out = sys.argv[1], pathlib.Path(sys.argv[2])
     scores = [pathlib.Path(p) for p in sys.argv[3:]]
     out.mkdir(parents=True, exist_ok=True)

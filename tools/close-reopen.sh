@@ -8,13 +8,16 @@ set -eu
   echo "usage: close-reopen.sh <app bundle> <score>" >&2
   exit 2
 }
-APP=$1
-SCORE=$2
+APP=${1:?usage: close-reopen.sh <app bundle> <score>}
+SCORE=${2:?usage: close-reopen.sh <app bundle> <score>}
 script_dir=$(dirname -- "$0")
 HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
 sh "${HERE}/tools/test-app.sh" "${APP}/Contents/MacOS/mscore" "${SCORE}"
 FRESH=$(mktemp -d)
-windows() { swift "${HERE}/tools/windows.swift" "$1" | awk '$1 == "layer" && $2 == 0 && $4 == "onscreen=true"' | grep -c . || true; }
+windows() {
+  rows=$(swift "${HERE}/tools/windows.swift" "${1:?usage: windows <pid>}")
+  printf '%s\n' "${rows}" | awk '$1 == "layer" && $2 == 0 && $4 == "onscreen=true" {count++} END {print count+0}'
+}
 HOME="${FRESH}" TMPDIR="${FRESH}" "${APP}/Contents/MacOS/mscore" "${SCORE}" < /dev/null > /dev/null 2>&1 &
 PID=$!
 now=$(date +%s)
@@ -27,7 +30,7 @@ while :; do
   now=$(date +%s)
   [ "${now}" -le "${deadline}" ] || {
     echo "no window within 60 s" >&2
-    kill "${PID}" 2> /dev/null || true
+    if kill -0 "${PID}" 2> /dev/null; then kill "${PID}"; fi
     exit 1
   }
   sleep 1
@@ -55,7 +58,7 @@ sleep 15
 if kill -0 "${AGAIN}" 2> /dev/null; then
   window_count=$(windows "${AGAIN}")
   echo "reopen: process alive, ${window_count} window"
-  swift "${HERE}/tools/windows.swift" "${AGAIN}" | grep "onscreen=true" || true
+  swift "${HERE}/tools/windows.swift" "${AGAIN}" | grep "onscreen=true"
   sh "${HERE}/quit-app.sh" "${AGAIN}" && echo "reopen: quit cleanly" || echo "reopen: ignored its quit, a dialog was holding it"
 else
   echo "reopen: process exited by itself"

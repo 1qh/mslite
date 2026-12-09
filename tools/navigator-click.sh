@@ -18,7 +18,10 @@ mkdir -p "${OUT}"
 FRESH=$(mktemp -d)
 HOME="${FRESH}" TMPDIR="${FRESH}" "${BINARY}" "${SCORE}" < /dev/null > "${OUT}/app.log" 2>&1 &
 PID=$!
-window() { swift "${HERE}/tools/windows.swift" "${PID}" | awk -v layer="$1" '$1 == "layer" && $2 == layer && $4 == "onscreen=true"' | head -1; }
+window() {
+  rows=$(swift "${HERE}/tools/windows.swift" "${PID}")
+  printf '%s\n' "${rows}" | awk -v layer="${1:?usage: window <layer>}" '$(1) == "layer" && $(2) == layer && $(4) == "onscreen=true" {print; exit}'
+}
 now=$(date +%s)
 deadline=$((now + 60))
 while :; do
@@ -27,12 +30,20 @@ while :; do
   now=$(date +%s)
   [ "${now}" -le "${deadline}" ] || {
     echo "no score window within 60 s" >&2
-    sh "${HERE}/quit-app.sh" "${PID}" || true
+    sh "${HERE}/quit-app.sh" "${PID}"
     exit 1
   }
   sleep 1
 done
-trap 'sh "${HERE}/quit-app.sh" "${PID}" > /dev/null 2>&1 || true' EXIT
+cleanup() {
+  result=$?
+  if [ "${quit_done}" -eq 0 ]; then
+    sh "${HERE}/quit-app.sh" "${PID}" || result=$?
+  fi
+  exit "${result}"
+}
+quit_done=0
+trap cleanup EXIT
 front="tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true"
 # zoom the score in first, so the view holds part of page 1 and a click on page 2 has somewhere to move it
 osascript -e "${front}" -e 'delay 2' \
@@ -42,14 +53,15 @@ osascript -e "${front}" -e 'delay 2' \
 navigator=$(window 3)
 [ -n "${navigator}" ] || {
   echo "the Navigator opened no floating window" >&2
-  sh "${HERE}/quit-app.sh" "${PID}" || true
+  sh "${HERE}/quit-app.sh" "${PID}"
+  quit_done=1
   exit 1
 }
 main_id=$(printf '%s\n' "${main}" | sed -E 's/.* id=([0-9]+) .*/\1/')
 size=$(printf '%s\n' "${navigator}" | awk '{print $3}')
 origin=$(printf '%s\n' "${navigator}" | sed -E 's/.* at=([0-9.]+),([0-9.]+).*/\1 \2/')
 x=$(printf '%s %s\n' "${size}" "${origin}" | awk -F'[x ]' '{printf "%d", $3 + $1 * 0.75}')
-y=$(printf '%s %s\n' "${size}" "${origin}" | awk -F'[x ]' '{printf "%d", $4 + $2 * 0.75}')
+y=$(printf '%s %s\n' "${size}" "${origin}" | awk -F'[x ]' '{printf "%d", $(4) + $(2) * 0.75}')
 screencapture -x -o -l "${main_id}" "${OUT}/before.png"
 sleep 2
 screencapture -x -o -l "${main_id}" "${OUT}/still.png"
@@ -63,6 +75,7 @@ osascript -e "${front}" -e 'delay 1' \
 screencapture -x -o -l "${main_id}" "${OUT}/after.png"
 quit=0
 sh "${HERE}/quit-app.sh" "${PID}" || quit=$?
+quit_done=1
 rm -rf "${FRESH}"
 # a QML binding that names something absent logs a TypeError or ReferenceError and leaves its control dead
 if grep -E 'qrc:[^ ]+\.qml:[0-9]+.*(TypeError|ReferenceError|Unable to assign)' "${OUT}/app.log" > "${OUT}/qml-errors.txt"; then

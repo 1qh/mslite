@@ -10,10 +10,10 @@ set -eu
   echo "usage: unit-tests.sh <source tree> <test build folder> <Qt folder> <deps folder>" >&2
   exit 2
 }
-SRC=$1
-OUT=$2
-QT=$3
-DEPS=$4
+SRC=${1:?usage: unit-tests.sh <source tree> <test build folder> <Qt folder> <deps folder>}
+OUT=${2:?usage: unit-tests.sh <source tree> <test build folder> <Qt folder> <deps folder>}
+QT=${3:?usage: unit-tests.sh <source tree> <test build folder> <Qt folder> <deps folder>}
+DEPS=${4:?usage: unit-tests.sh <source tree> <test build folder> <Qt folder> <deps folder>}
 script_dir=$(dirname -- "$0")
 HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
 LEAN=$(sed -n 's/^LEAN="\(.*\)"$/\1/p' "${HERE}/release.sh")
@@ -45,7 +45,7 @@ for target in ${TARGETS}; do
         echo "${target}: ${passed}"
       else
         failed=$(grep -E '^\[  FAILED  \] [A-Za-z0-9_]+\.[A-Za-z0-9_]+$' "${OUT}.${target}.run.log" | awk '{print $NF}' | sort -u)
-        new=$(printf '%s\n' "${failed}" | grep -vxF -f "${KNOWN}" | grep . || true)
+        new=$(printf '%s\n' "${failed}" | awk 'FILENAME == ARGV[1] {known[$0]=1; next} NF && !($0 in known)' "${KNOWN}" -)
         if [ -n "${failed}" ] && [ -z "${new}" ]; then
           passed=$(grep -E '^\[  PASSED  \]' "${OUT}.${target}.run.log" | tail -1)
           failure_count=$(printf '%s\n' "${failed}" | wc -l | tr -d ' ')

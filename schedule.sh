@@ -28,6 +28,8 @@ EOF
 USER_ID=$(id -u)
 plutil -lint "${PLIST}.new" > /dev/null
 mv "${PLIST}.new" "${PLIST}"
-launchctl bootout "gui/${USER_ID}/${LABEL}" 2> /dev/null || true
+if launchctl print "gui/${USER_ID}/${LABEL}" > /dev/null 2>&1; then
+  launchctl bootout "gui/${USER_ID}/${LABEL}"
+fi
 launchctl bootstrap "gui/${USER_ID}" "${PLIST}"
 echo ok

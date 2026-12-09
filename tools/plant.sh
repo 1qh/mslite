@@ -8,15 +8,17 @@ set -eu
   echo "usage: plant.sh <source tree> <test build folder> <target> <file> <exact line> <replacement line>" >&2
   exit 2
 }
-SRC=$1
-OUT=$2
-TARGET=$3
-FILE="${SRC}/$4"
-LINE=$5
-WITH=$6
+SRC=${1:?usage: plant.sh <source tree> <test build folder> <target> <file> <exact line> <replacement line>}
+OUT=${2:?usage: plant.sh <source tree> <test build folder> <target> <file> <exact line> <replacement line>}
+TARGET=${3:?usage: plant.sh <source tree> <test build folder> <target> <file> <exact line> <replacement line>}
+FILE="${SRC}/${4:?usage: plant.sh <source tree> <test build folder> <target> <file> <exact line> <replacement line>}"
+LINE=${5:?usage: plant.sh <source tree> <test build folder> <target> <file> <exact line> <replacement line>}
+WITH=${6:?usage: plant.sh <source tree> <test build folder> <target> <file> <exact line> <replacement line>}
 SAVED=$(mktemp)
 cp "${FILE}" "${SAVED}"
-found=$(grep -cxF -- "${LINE}" "${FILE}" || true)
+found_status=0
+found=$(grep -cxF -- "${LINE}" "${FILE}") || found_status=$?
+[ "${found_status}" -le 1 ] || exit "${found_status}"
 [ "${found}" -eq 1 ] || {
   echo "the line to plant over appears ${found} times in $4, not once" >&2
   exit 1
@@ -45,6 +47,9 @@ cmp -s "${SAVED}" "${FILE}" || {
   echo "the file was not restored" >&2
   exit 1
 }
-ninja -C "${OUT}" "${TARGET}" > /dev/null 2>&1 < /dev/null || true
+ninja -C "${OUT}" "${TARGET}" > "${OUT}.restore.build.log" 2>&1 < /dev/null || {
+  echo "restored ${TARGET} failed to rebuild; see ${OUT}.restore.build.log" >&2
+  exit 1
+}
 echo "${verdict}"
 case "${verdict}" in ok*) exit 0 ;; *) exit 1 ;; esac

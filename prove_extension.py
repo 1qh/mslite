@@ -19,6 +19,8 @@ def mscx(path: pathlib.Path) -> str:
 
 
 def main() -> None:
+    if len(sys.argv) < 5:
+        sys.exit("usage: prove_extension.py <mscore binary> <extension uri> <out dir> <score.mscz>...")
     binary, uri, out = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
     scores = [pathlib.Path(p) for p in sys.argv[4:]]
     out.mkdir(parents=True, exist_ok=True)

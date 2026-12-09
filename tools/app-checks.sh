@@ -7,9 +7,9 @@ set -eu
   echo "usage: app-checks.sh <app> <score> gates|features" >&2
   exit 2
 }
-APP=$1
-SCORE=$2
-KIND=$3
+APP=${1:?usage: app-checks.sh <app> <score> gates|features}
+SCORE=${2:?usage: app-checks.sh <app> <score> gates|features}
+KIND=${3:?usage: app-checks.sh <app> <score> gates|features}
 script_dir=$(dirname -- "$0")
 HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
 WORK=$(mktemp -d)
@@ -39,4 +39,4 @@ case "${KIND}" in
     ;;
 esac
 # the copy registered itself with Launch Services when it ran; unregister it so the owner's scores never open in it
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "${WORK}/test/mscore.app" 2> /dev/null || true
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "${WORK}/test/mscore.app"

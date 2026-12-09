@@ -22,7 +22,10 @@ mkdir -p "${SHOTS}"
 HOME="${FRESH}" TMPDIR="${FRESH}" "${BINARY}" "${SCORE}" < /dev/null > "${SHOTS}/app.log" 2>&1 &
 PID=$!
 # the score window sits at layer 0 and floating panels at layer 3
-onscreen() { swift "${HERE}/tools/windows.swift" "${PID}" | awk '$1 == "layer" && ($2 == 0 || $2 == 3) && $4 == "onscreen=true"'; }
+onscreen() {
+  rows=$(swift "${HERE}/tools/windows.swift" "${PID}")
+  printf '%s\n' "${rows}" | awk '$(1) == "layer" && ($(2) == 0 || $(2) == 3) && $(4) == "onscreen=true"'
+}
 now=$(date +%s)
 deadline=$((now + 60))
 while :; do
@@ -31,7 +34,7 @@ while :; do
   now=$(date +%s)
   [ "${now}" -le "${deadline}" ] || {
     echo "no window within 60 s" >&2
-    kill "${PID}" 2> /dev/null || true
+    if kill -0 "${PID}" 2> /dev/null; then kill "${PID}"; fi
     exit 1
   }
   sleep 1

@@ -18,9 +18,10 @@ trap 'rm -f "$0"' EXIT
 HERE=${MSLITE_SCRIPT_HOME}
 unset MSLITE_SCRIPT_HOME
 FORK=${MSCORE_FORK:-1qh/MuseScore}
-SRC=${MSCORE_RELEASE_SRC:-${HERE}/../mscore-release}
-DEPS=${MSCORE_DEPS:-${HERE}/../mscore-deps}
-QT=${MSCORE_QT:-${HERE}/../mscore-qt}
+# build inputs live in this repo's gitignored .build: the fork's source, its dependencies, Qt
+SRC=${MSCORE_RELEASE_SRC:-${HERE}/.build/source}
+DEPS=${MSCORE_DEPS:-${HERE}/.build/deps}
+QT=${MSCORE_QT:-${HERE}/.build/qt}
 PATCHES="serve piano-playback packaging flat-picker debloat"
 UPSTREAM=https://github.com/musescore/MuseScore.git
 LATEST=$(gh api repos/musescore/MuseScore/releases/latest --jq .tag_name)
@@ -34,8 +35,12 @@ SHORT=$(echo "${HEAD_SHA}" | cut -c1-8)
 COMMITS=$(($(echo "${PATCHES}" | wc -w) + 1))
 STALE=0
 for patch in ${PATCHES}; do cmp -s "${HERE}/${patch}.patch" "${SRC}/patches/${patch}.patch" || STALE=1; done
-BASE=$(git -C "${SRC}" rev-parse "HEAD~${COMMITS}" 2> /dev/null || true)
-SUBJECT=$(git -C "${SRC}" log --format=%s -1 2> /dev/null || true)
+BASE=""
+SUBJECT=""
+if [ -d "${SRC}" ]; then
+  BASE=$(git -C "${SRC}" rev-parse "HEAD~${COMMITS}")
+  SUBJECT=$(git -C "${SRC}" log --format=%s -1)
+fi
 if [ "${BASE}" != "${HEAD_SHA}" ] || [ "${SUBJECT}" != "muse: patch set and release script" ] || [ "${STALE}" = 1 ]; then
   rm -rf "${SRC}"
   git clone -q --depth 1 --branch "${BRANCH}" "${UPSTREAM}" "${SRC}"
@@ -117,7 +122,7 @@ fi
 # a built app carries the release's own bundle identifier, and macOS hands a double-clicked score to any registered copy,
 # so every copy this script leaves in the build tree is taken out of Launch Services
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-unregister() { "${LSREGISTER}" -u "$1" > /dev/null 2>&1 || true; }
+unregister() { "${LSREGISTER}" -u "${1:?usage: unregister <app>}"; }
 trap 'unregister "${PWD}/applebuild/mscore.app"; unregister "${PWD}/applebuild/test/mscore.app"; rm -f "$0"' EXIT
 [ -x applebuild/mscore.app/Contents/MacOS/mscore ] || {
   echo "build produced no app" >&2
@@ -152,9 +157,8 @@ codesign --force --sign - "${BINARY}" 2> /dev/null
 # every check runs a copy under the test bundle identifier, whose settings are its own, never the owner's; with
 # MSCORE_CHECK_HOST set, the checks run on that Mac over ssh, so they never take this Mac's screen, against
 # MSCORE_CHECK_REMOTE_SCORE, its own copy of the check score, from its own clone of this repository at ~/muse/mslite
-gates() { checks "$1" gates; }
-features() { checks "$1" features; }
 checks() {
+  : "${1:?usage: checks <app> gates|features}" "${2:?usage: checks <app> gates|features}"
   if [ -z "${MSCORE_CHECK_HOST:-}" ]; then
     sh "${HERE}/tools/app-checks.sh" "$1" "${MSCORE_CHECK_SCORE}" "$2"
     return
@@ -164,6 +168,8 @@ checks() {
   commit=$(git -C "${HERE}" rev-parse HEAD)
   printf '%s\n%s\n%s\n' "${commit}" "${MSCORE_CHECK_REMOTE_SCORE}" "$2" | ssh "${MSCORE_CHECK_HOST}" sh muse/mslite/tools/remote-checks.sh
 }
+gates() { checks "${1:?usage: gates <app>}" gates; }
+features() { checks "${1:?usage: features <app>}" features; }
 # the unpackaged app loads Qt and the dependencies from this Mac's own folders, so another Mac can only check the packaged
 # app; in that case the 4 gates run once, after packaging, beside the features
 [ -n "${MSCORE_CHECK_HOST:-}" ] || gates applebuild/mscore.app

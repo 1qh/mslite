@@ -11,10 +11,10 @@ set -eu
   echo "usage: stage-app.sh <rsync source of the built .app> <staging folder> <Qt folder> <deps folder>" >&2
   exit 2
 }
-FROM=$1
-STAGE=$2
-QT=$3
-DEPS=$4
+FROM=${1:?usage: stage-app.sh <rsync source> <staging folder> <Qt folder> <deps folder>}
+STAGE=${2:?usage: stage-app.sh <rsync source> <staging folder> <Qt folder> <deps folder>}
+QT=${3:?usage: stage-app.sh <rsync source> <staging folder> <Qt folder> <deps folder>}
+DEPS=${4:?usage: stage-app.sh <rsync source> <staging folder> <Qt folder> <deps folder>}
 HERE=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 mkdir -p "${STAGE}/built.app"
 rsync -a --delete "${FROM}/" "${STAGE}/built.app/" < /dev/null

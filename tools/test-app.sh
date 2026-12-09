@@ -4,10 +4,14 @@
 # usage: test-app.sh <mscore binary> [score...]   every score named must exist, or the launch would measure nothing      make a test copy with: pipeline-copy.sh <app> <copy> org.musescore.MuseScoreLite.test
 set -eu
 TEST_ID=org.musescore.MuseScoreLite.test
-plist="$(dirname -- "$1")/../Info.plist"
-id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${plist}" 2> /dev/null || true)
+BINARY=${1:?usage: test-app.sh <mscore binary> [score...]}
+plist="$(dirname -- "${BINARY}")/../Info.plist"
+id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${plist}") || {
+  echo "refused: cannot read bundle identifier from ${plist}" >&2
+  exit 1
+}
 [ "${id}" = "${TEST_ID}" ] || {
-  echo "refused: ${1} is ${id:-no app}, not a test copy under ${TEST_ID}; launching it would use that app's settings" >&2
+  echo "refused: ${BINARY} is ${id:-no app}, not a test copy under ${TEST_ID}; launching it would use that app's settings" >&2
   exit 1
 }
 shift
@@ -17,4 +21,7 @@ for score in "$@"; do
     exit 1
   }
 done
-defaults delete "${TEST_ID}" > /dev/null 2>&1 || true
+domains=$(defaults domains)
+if printf '%s\n' "${domains}" | tr ',' '\n' | awk -v id="${TEST_ID}" '{gsub(/^[[:space:]]+|[[:space:]]+$/, "")} $0 == id {found=1} END {exit !found}'; then
+  defaults delete "${TEST_ID}"
+fi
