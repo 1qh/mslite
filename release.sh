@@ -38,7 +38,10 @@ for patch in ${PATCHES}; do cmp -s "${HERE}/${patch}.patch" "${SRC}/patches/${pa
 BASE=""
 SUBJECT=""
 if [ -d "${SRC}" ]; then
-  BASE=$(git -C "${SRC}" rev-parse "HEAD~${COMMITS}")
+  # a patch set that grew or shrank leaves fewer or more commits than COMMITS: no such base means a stale tree, rebuilt below
+  if ! BASE=$(git -C "${SRC}" rev-parse -q --verify "HEAD~${COMMITS}^{commit}"); then
+    BASE=""
+  fi
   SUBJECT=$(git -C "${SRC}" log --format=%s -1)
 fi
 if [ "${BASE}" != "${HEAD_SHA}" ] || [ "${SUBJECT}" != "muse: patch set and release script" ] || [ "${STALE}" = 1 ]; then
