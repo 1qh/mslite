@@ -1,5 +1,6 @@
 #!/bin/sh
-# Install the daily MuseScoreLite release check as a LaunchAgent, idempotently.
+# Install the MuseScoreLite release check as a LaunchAgent, idempotently: at login and every 15 minutes;
+# the check is 2 network reads, and launchd never starts a run while the previous one still runs.
 # usage: schedule.sh <secrets folder> <score the checks open>
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -19,7 +20,8 @@ cat > "${PLIST}.new" << EOF
     <key>MSCORE_SECRETS</key><string>${SECRETS}</string>
     <key>MSCORE_CHECK_SCORE</key><string>${SCORE}</string>
   </dict>
-  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>4</integer><key>Minute</key><integer>0</integer></dict>
+  <key>StartInterval</key><integer>900</integer>
+  <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>${HOME}/Library/Logs/mslite-release/auto-release.out</string>
   <key>StandardErrorPath</key><string>${HOME}/Library/Logs/mslite-release/auto-release.out</string>
 </dict>
