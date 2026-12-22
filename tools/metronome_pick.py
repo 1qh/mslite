@@ -110,20 +110,19 @@ def launch_log(binary: pathlib.Path, score: pathlib.Path) -> tuple[str, bool]:
             raise RuntimeError(msg)
         time.sleep(SETTLE_SECONDS)
         logs = sorted((home / "mslite" / "logs").glob("*.log"))
-        osascript = shutil.which("osascript") or "osascript"
+        driver = HERE / "tools/bounded-ui.sh"
         front = (
             f'tell application "System Events" to set frontmost of (first process whose unix id is {process.pid}) to true'
         )
         command_q = 'tell application "System Events" to keystroke "q" using command down'
-        subprocess.run(
-            [osascript, "-e", front, "-e", "delay 1", "-e", command_q],
+        request = subprocess.run(
+            [shutil.which("sh") or "sh", str(driver), "metronome-quit", "-e", front, "-e", "delay 1", "-e", command_q],
             stdin=subprocess.DEVNULL,
-            capture_output=True,
             check=False,
         )
         try:
-            process.wait(timeout=QUIT_WAIT_SECONDS)
-            quit_status = 0
+            process.wait(timeout=0 if request.returncode else QUIT_WAIT_SECONDS)
+            quit_status = request.returncode
         except subprocess.TimeoutExpired:
             quit_app = shutil.which("sh") or "sh"
             quit_status = (
@@ -134,7 +133,7 @@ def launch_log(binary: pathlib.Path, score: pathlib.Path) -> tuple[str, bool]:
                 ).returncode
                 or 3
             )
-        process.wait()
+        process.wait(timeout=QUIT_WAIT_SECONDS)
         if not logs:
             msg = f"the app wrote no log within {LOG_WAIT_SECONDS} s"
             raise RuntimeError(msg)

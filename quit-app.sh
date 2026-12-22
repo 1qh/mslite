@@ -4,7 +4,8 @@
 # and an app that ignores its quit is holding a modal dialog.
 # usage: quit-app.sh <pid>
 PID=${1:?usage: quit-app.sh <pid>}
-osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier(${PID}).terminate" > /dev/null 2>&1
+request=0
+sh "$(dirname -- "$0")/tools/bounded-ui.sh" quit-app -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier(${PID}).terminate" > /dev/null || request=$?
 deadline=$(($(date +%s) + 10))
 while kill -0 "${PID}" 2> /dev/null; do
   now=$(date +%s)
@@ -12,7 +13,9 @@ while kill -0 "${PID}" 2> /dev/null; do
     # only the app's own windows, never the whole screen, which holds whatever else the owner has open
     shots=""
     here=$(dirname -- "$0")
-    for id in $(swift "${here}/tools/windows.swift" "${PID}" 2> /dev/null | sed -n 's/.* id=\([0-9]*\).*/\1/p'); do
+    rows=$(swift "${here}/tools/windows.swift" "${PID}" 2> /dev/null) || exit $?
+    ids=$(printf '%s\n' "${rows}" | sed -n 's/.* id=\([0-9]*\).*/\1/p') || exit $?
+    for id in ${ids}; do
       shot="${TMPDIR:-/tmp}/quit-app-${PID}-${id}.png"
       screencapture -x -o -l "${id}" "${shot}" 2> /dev/null && shots="${shots} ${shot}"
     done
@@ -22,4 +25,4 @@ while kill -0 "${PID}" 2> /dev/null; do
   fi
   sleep 1
 done
-exit 0
+exit "${request}"

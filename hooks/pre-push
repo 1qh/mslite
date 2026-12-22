@@ -1,0 +1,18 @@
+#!/bin/sh
+# The lintmax-py gate refuses a push of mslite's own Python and shell; the release scripts publish unattended.
+set -e
+ROOT=$(git rev-parse --show-toplevel)
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
+cd "${ROOT}"
+sh "${HOME}/book/large-file-guard.sh" "${ROOT}" --tracked || exit 1
+sh "${HOME}/book/hook-entry-test.sh" "${ROOT}" || exit 1
+sh "${HOME}/book/release-state-test.sh" "${ROOT}" || exit 1
+SHELL_SWEEP_ROOTS="${ROOT}" sh "${HOME}/book/shell-sweep-test.sh" || exit 1
+# the gate reads the working tree, so an uncommitted or untracked change makes its verdict about a tree other than the
+# one pushed: refuse until the tree equals the commit
+changes=$(git status --porcelain)
+[ -z "${changes}" ] || {
+  echo "pre-push: uncommitted or untracked changes; the gate would judge a tree other than the one pushed" >&2
+  exit 1
+}
+lintmax-py check "${ROOT}" </dev/null

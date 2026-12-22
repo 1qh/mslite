@@ -37,7 +37,10 @@ while [ -z "${verdict}" ]; do
     rm -f "${MARK}"
     exit 1
   fi
-  log=$(find "${LOGS}" -name '*.log' -newerBm "${MARK}" 2> /dev/null | head -1)
+  if [ -d "${LOGS}" ]; then
+    logs=$(find "${LOGS}" -name '*.log' -newerBm "${MARK}")
+    log=$(printf '%s\n' "${logs}" | head -1)
+  fi
   if [ -n "${log}" ]; then
     if grep -q "Failed to load main qml" "${log}"; then
       verdict="failed"
@@ -54,7 +57,8 @@ case ${verdict} in
   ok) echo ok ;;
   failed)
     echo "main window failed to load:" >&2
-    grep -m1 "Failed to load main qml" "${log}" | sed 's/\\n/\n/g' >&2
+    failure=$(grep -m1 "Failed to load main qml" "${log}")
+    printf '%s\n' "${failure}" | sed 's/\\n/\n/g' >&2
     exit 1
     ;;
   *)

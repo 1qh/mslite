@@ -21,7 +21,11 @@ git reset -q -- patches
 git add -A -- src
 git commit -q --amend --no-edit
 for patch in serve piano-playback packaging flat-picker debloat; do cp "${HERE}/${patch}.patch" patches/; done
-cp "${HERE}/release.sh" "${HERE}/window-check.sh" "${HERE}/net-check.sh" "${HERE}/export-check.sh" "${HERE}/quit-app.sh" patches/
+for script in release window-check net-check export-check quit-app; do
+  next=$(mktemp "patches/${script}.sh.XXXXXX")
+  cp -p "${HERE}/${script}.sh" "${next}"
+  mv -f "${next}" "patches/${script}.sh"
+done
 git add patches
 git commit -q -m "muse: patch set and release script"
 for patch in serve piano-playback packaging flat-picker debloat; do

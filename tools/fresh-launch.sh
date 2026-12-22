@@ -22,7 +22,10 @@ log=""
 while [ -z "${log}" ]; do
   now=$(date +%s)
   [ "${now}" -le "${deadline}" ] || break
-  log=$(find "${FRESH}/mslite/logs" -name '*.log' 2> /dev/null | head -1)
+  if [ -d "${FRESH}/mslite/logs" ]; then
+    logs=$(find "${FRESH}/mslite/logs" -name '*.log')
+    log=$(printf '%s\n' "${logs}" | head -1)
+  fi
   kill -0 "${PID}" 2> /dev/null || break
   sleep 1
 done

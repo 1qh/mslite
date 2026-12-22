@@ -8,9 +8,9 @@ set -eu
   echo "usage: drive-play.sh <test copy's mscore binary> <score> <screenshot folder> [seconds]" >&2
   exit 2
 }
-BINARY=$1
-SCORE=$2
-SHOTS=$3
+BINARY=${1:?missing binary}
+SCORE=${2:?missing score}
+SHOTS=${3:?missing shots}
 PLAY_SECONDS=${4:-6}
 HERE=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
@@ -41,20 +41,25 @@ while :; do
 done
 sleep 5
 # the menu bar exists only for the frontmost app, so bring it forward before any menu click
-osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
+sh "${HERE}/tools/bounded-ui.sh" drive-play -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
   -e 'delay 2' > /dev/null
 # open each View menu item DRIVE_PANELS names (comma separated), so floating panels show as windows of their own
-printf '%s\n' "${DRIVE_PANELS:-}" | tr ',' '\n' | while IFS= read -r panel; do
+panels=$(printf '%s\n' "${DRIVE_PANELS:-}" | tr ',' '\n')
+while IFS= read -r panel; do
   [ -n "${panel}" ] || continue
-  osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
+  sh "${HERE}/tools/bounded-ui.sh" drive-play -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
     -e 'delay 1' -e "tell application \"System Events\" to tell (first process whose unix id is ${PID}) to click menu item \"${panel}\" of menu 1 of menu bar item \"View\" of menu bar 1" < /dev/null > /dev/null
   sleep 2
-done
-osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
+done << EOF
+${panels}
+EOF
+sh "${HERE}/tools/bounded-ui.sh" drive-play -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
   -e 'delay 1' -e 'tell application "System Events" to key code 49' > /dev/null
 sleep "${PLAY_SECONDS}"
 count=0
-for id in $(onscreen | sed -n 's/.* id=\([0-9]*\).*/\1/p'); do
+shown=$(onscreen)
+ids=$(printf '%s\n' "${shown}" | sed -n 's/.* id=\([0-9]*\).*/\1/p')
+for id in ${ids}; do
   count=$((count + 1))
   screencapture -x -o -l "${id}" "${SHOTS}/window-${count}.png"
   sips -Z 1600 "${SHOTS}/window-${count}.png" --out "${SHOTS}/window-${count}.png" > /dev/null
@@ -66,6 +71,7 @@ swift "${HERE}/tools/onscreen.swift" "${PID}" > "${SHOTS}/onscreen.txt" 2>&1 || 
 quit=0
 sh "${HERE}/quit-app.sh" "${PID}" || quit=$?
 rm -rf "${FRESH}"
+[ "${quit}" -eq 0 ] || exit "${quit}"
 [ "${placed}" -eq 0 ] || {
   cat "${SHOTS}/onscreen.txt" >&2
   exit 1
@@ -79,7 +85,9 @@ rm -rf "${FRESH}"
 # a QML binding that names something absent logs a TypeError or ReferenceError and leaves its control dead
 if grep -E 'qrc:[^ ]+\.qml:[0-9]+.*(TypeError|ReferenceError|Unable to assign)' "${SHOTS}/app.log" > "${SHOTS}/qml-errors.txt"; then
   echo "QML errors in the app's log:" >&2
-  sed 's/.*| //' "${SHOTS}/qml-errors.txt" | sort | uniq -c >&2
+  errors=$(sed 's/.*| //' "${SHOTS}/qml-errors.txt")
+  errors=$(printf '%s\n' "${errors}" | sort)
+  printf '%s\n' "${errors}" | uniq -c >&2
   exit 1
 fi
 echo "ok (${count} windows captured in ${SHOTS}; quit status ${quit})"

@@ -38,7 +38,7 @@ done
 sleep 5
 window_count=$(windows "${PID}")
 echo "before close: ${window_count} window"
-osascript -e "tell application \"System Events\" to tell (first process whose unix id is ${PID}) to click (first button of window 1 whose subrole is \"AXCloseButton\")" > /dev/null
+sh "${HERE}/tools/bounded-ui.sh" close-reopen -e "tell application \"System Events\" to tell (first process whose unix id is ${PID}) to click (first button of window 1 whose subrole is \"AXCloseButton\")" > /dev/null
 sleep 5
 if kill -0 "${PID}" 2> /dev/null; then
   window_count=$(windows "${PID}")
@@ -47,20 +47,30 @@ else
   echo "after close: process exited"
 fi
 if [ -s "${FRESH}/mslite/session" ]; then
-  session=$(head -c 300 "${FRESH}/mslite/session"/* 2> /dev/null | tr '\n' ' ')
+  session=$(head -c 300 "${FRESH}/mslite/session"/* 2> /dev/null)
+  session=$(printf '%s\n' "${session}" | tr '\n' ' ')
   echo "session file left: ${session}"
 fi
-find "${FRESH}/mslite" -mindepth 1 -maxdepth 1 -exec basename {} \; | tr '\n' ' '
+entries=$(find "${FRESH}/mslite" -mindepth 1 -maxdepth 1 -exec basename {} \;)
+printf '%s\n' "${entries}" | tr '\n' ' '
 echo
 HOME="${FRESH}" TMPDIR="${FRESH}" "${APP}/Contents/MacOS/mscore" < /dev/null > /dev/null 2>&1 &
 AGAIN=$!
 sleep 15
+quit=0
 if kill -0 "${AGAIN}" 2> /dev/null; then
   window_count=$(windows "${AGAIN}")
   echo "reopen: process alive, ${window_count} window"
-  swift "${HERE}/tools/windows.swift" "${AGAIN}" | grep "onscreen=true"
-  sh "${HERE}/quit-app.sh" "${AGAIN}" && echo "reopen: quit cleanly" || echo "reopen: ignored its quit, a dialog was holding it"
+  rows=$(swift "${HERE}/tools/windows.swift" "${AGAIN}")
+  printf '%s\n' "${rows}" | grep "onscreen=true"
+  if sh "${HERE}/quit-app.sh" "${AGAIN}"; then
+    echo "reopen: quit cleanly"
+  else
+    quit=$?
+    echo "reopen: ignored its quit, a dialog was holding it"
+  fi
 else
   echo "reopen: process exited by itself"
 fi
 rm -rf "${FRESH}"
+[ "${quit}" -eq 0 ] || exit "${quit}"

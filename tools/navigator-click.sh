@@ -8,9 +8,9 @@ set -eu
   echo "usage: navigator-click.sh <test copy's mscore binary> <score of 2 pages or more> <folder>" >&2
   exit 2
 }
-BINARY=$1
-SCORE=$2
-OUT=$3
+BINARY=${1:?missing binary}
+SCORE=${2:?missing score}
+OUT=${3:?missing out}
 script_dir=$(dirname -- "$0")
 HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
 sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
@@ -46,7 +46,7 @@ quit_done=0
 trap cleanup EXIT
 front="tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true"
 # zoom the score in first, so the view holds part of page 1 and a click on page 2 has somewhere to move it
-osascript -e "${front}" -e 'delay 2' \
+sh "${HERE}/tools/bounded-ui.sh" navigator-click -e "${front}" -e 'delay 2' \
   -e 'tell application "System Events" to repeat 4 times' -e 'keystroke "=" using command down' -e 'delay 0.5' -e 'end repeat' \
   -e "tell application \"System Events\" to tell (first process whose unix id is ${PID}) to click menu item \"Navigator\" of menu 1 of menu bar item \"View\" of menu bar 1" \
   -e 'delay 3' < /dev/null > /dev/null
@@ -65,11 +65,11 @@ y=$(printf '%s %s\n' "${size}" "${origin}" | awk -F'[x ]' '{printf "%d", $(4) + 
 screencapture -x -o -l "${main_id}" "${OUT}/before.png"
 sleep 2
 screencapture -x -o -l "${main_id}" "${OUT}/still.png"
-osascript -e "${front}" -e 'delay 1' < /dev/null > /dev/null
+sh "${HERE}/tools/bounded-ui.sh" navigator-click -e "${front}" -e 'delay 1' < /dev/null > /dev/null
 swift "${HERE}/tools/click.swift" "${x}" "${y}"
 sleep 2
 # the Navigator covers most of the score window, which macOS may leave undrawn, so close it before the capture
-osascript -e "${front}" -e 'delay 1' \
+sh "${HERE}/tools/bounded-ui.sh" navigator-click -e "${front}" -e 'delay 1' \
   -e "tell application \"System Events\" to tell (first process whose unix id is ${PID}) to click menu item \"Navigator\" of menu 1 of menu bar item \"View\" of menu bar 1" \
   -e 'delay 2' < /dev/null > /dev/null
 screencapture -x -o -l "${main_id}" "${OUT}/after.png"
@@ -77,10 +77,13 @@ quit=0
 sh "${HERE}/quit-app.sh" "${PID}" || quit=$?
 quit_done=1
 rm -rf "${FRESH}"
+[ "${quit}" -eq 0 ] || exit "${quit}"
 # a QML binding that names something absent logs a TypeError or ReferenceError and leaves its control dead
 if grep -E 'qrc:[^ ]+\.qml:[0-9]+.*(TypeError|ReferenceError|Unable to assign)' "${OUT}/app.log" > "${OUT}/qml-errors.txt"; then
   echo "QML errors in the app's log:" >&2
-  sed 's/.*| //' "${OUT}/qml-errors.txt" | sort | uniq -c >&2
+  errors=$(sed 's/.*| //' "${OUT}/qml-errors.txt")
+  errors=$(printf '%s\n' "${errors}" | sort)
+  printf '%s\n' "${errors}" | uniq -c >&2
   exit 1
 fi
 cmp -s "${OUT}/before.png" "${OUT}/still.png" || {

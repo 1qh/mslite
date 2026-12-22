@@ -7,9 +7,9 @@ set -eu
   echo "usage: keyboard-check.sh <test copy's mscore binary> <score> <folder>" >&2
   exit 2
 }
-BINARY=$1
-SCORE=$2
-OUT=$3
+BINARY=${1:?missing binary}
+SCORE=${2:?missing score}
+OUT=${3:?missing out}
 script_dir=$(dirname -- "$0")
 HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
 sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
@@ -53,21 +53,26 @@ focus() {
   swift "${HERE}/tools/click.swift" "${spot_x}" "${spot_y}"
   sleep 1
 }
-key() { osascript -e "${front}" -e 'delay 0.5' -e "tell application \"System Events\" to ${1:?usage: key <AppleScript command>}" < /dev/null > /dev/null; }
-osascript -e "${front}" -e 'delay 1' -e "${menu}" -e 'delay 2' < /dev/null > /dev/null
+key() { sh "${HERE}/tools/bounded-ui.sh" keyboard-check -e "${front}" -e 'delay 0.5' -e "tell application \"System Events\" to ${1:?usage: key <AppleScript command>}" < /dev/null > /dev/null; }
+sh "${HERE}/tools/bounded-ui.sh" keyboard-check -e "${front}" -e 'delay 1' -e "${menu}" -e 'delay 2' < /dev/null > /dev/null
 focus
 key "key code 49"
 sleep 3
 focus
 key "key code 49"
 sleep 2
-id=$(window | sed -E 's/.* id=([0-9]+) .*/\1/')
+main=$(window)
+id=$(printf '%s\n' "${main}" | sed -E 's/.* id=([0-9]+) .*/\1/')
 screencapture -x -o -l "${id}" "${OUT}/paused.png"
 focus
 key 'keystroke "a" using command down'
 sleep 2
 screencapture -x -o -l "${id}" "${OUT}/selected.png"
-actions=$(grep -a "try call action" "${OUT}/app.log" | sed 's/.*try call action: //' | tr -d '\033' | sed 's/\[0m//' | tr '\n' ' ')
+actions=$(grep -a "try call action" "${OUT}/app.log")
+actions=$(printf '%s\n' "${actions}" | sed 's/.*try call action: //')
+actions=$(printf '%s\n' "${actions}" | tr -d '\033')
+actions=$(printf '%s\n' "${actions}" | sed 's/\[0m//')
+actions=$(printf '%s\n' "${actions}" | tr '\n' ' ')
 case "${actions}" in
   *"play "*"play "*) ;;
   *)

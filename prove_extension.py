@@ -3,6 +3,7 @@
 usage: prove_extension.py <mscore binary> <extension uri> <out dir> <score.mscz>...
 """
 
+import argparse
 import json
 import pathlib
 import subprocess
@@ -19,27 +20,30 @@ def mscx(path: pathlib.Path) -> str:
 
 
 def main() -> None:
-    if len(sys.argv) < 5:
-        sys.exit("usage: prove_extension.py <mscore binary> <extension uri> <out dir> <score.mscz>...")
-    binary, uri, out = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
-    scores = [pathlib.Path(p) for p in sys.argv[4:]]
+    parser = argparse.ArgumentParser(prog="prove_extension.py")
+    parser.add_argument("binary")
+    parser.add_argument("uri")
+    parser.add_argument("out", type=pathlib.Path)
+    parser.add_argument("scores", type=pathlib.Path, nargs="+")
+    args = parser.parse_args()
+    out, scores = args.out, args.scores
     out.mkdir(parents=True, exist_ok=True)
     began = time.monotonic()
     for i, score in enumerate(scores):
         subprocess.run(
-            [binary, "--extension", uri, "-o", str(out / f"fresh-{i}.mscz"), str(score)],
+            [args.binary, "--extension", args.uri, "-o", str(out / f"fresh-{i}.mscz"), str(score)],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             check=True,
         )
         subprocess.run(
-            [binary, "-o", str(out / f"fresh-{i}.pdf"), str(out / f"fresh-{i}.mscz")],
+            [args.binary, "-o", str(out / f"fresh-{i}.pdf"), str(out / f"fresh-{i}.mscz")],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             check=True,
         )
     launched = time.monotonic() - began
-    server = subprocess.Popen([binary, "--serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    server = subprocess.Popen([args.binary, "--serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     if server.stdin is None or server.stdout is None:
         msg = "the server opened no pipes"
         raise SystemExit(msg)
@@ -51,7 +55,7 @@ def main() -> None:
         seat.write_text(json.dumps([{"in": str(score), "out": str(out / f"served-{i}.mscz")}]))
         render = out / f"render-{i}.json"
         render.write_text(json.dumps([{"in": str(out / f"served-{i}.mscz"), "out": str(out / f"served-{i}.pdf")}]))
-        requests += [{"id": f"s{i}", "job": str(seat), "extension": uri}, {"id": f"r{i}", "job": str(render)}]
+        requests += [{"id": f"s{i}", "job": str(seat), "extension": args.uri}, {"id": f"r{i}", "job": str(render)}]
     for request in requests:
         sent.write(json.dumps(request) + "\n")
         sent.flush()

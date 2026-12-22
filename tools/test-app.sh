@@ -22,6 +22,11 @@ for score in "$@"; do
   }
 done
 domains=$(defaults domains)
-if printf '%s\n' "${domains}" | tr ',' '\n' | awk -v id="${TEST_ID}" '{gsub(/^[[:space:]]+|[[:space:]]+$/, "")} $0 == id {found=1} END {exit !found}'; then
-  defaults delete "${TEST_ID}"
+domains=$(printf '%s\n' "${domains}" | tr ',' '\n')
+if printf '%s\n' "${domains}" | awk -v id="${TEST_ID}" '{gsub(/^[[:space:]]+|[[:space:]]+$/, "")} $0 == id {found=1} END {exit !found}'; then
+  settings=$(defaults read "${TEST_ID}")
+  compact=$(printf '%s' "${settings}" | tr -d '[:space:]')
+  if [ "${compact}" != '{}' ]; then
+    defaults delete "${TEST_ID}"
+  fi
 fi

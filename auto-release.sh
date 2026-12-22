@@ -13,10 +13,20 @@ fi
 trap 'rm -f "$0"' EXIT
 HERE=${MSLITE_SCRIPT_HOME}
 unset MSLITE_SCRIPT_HOME
-export PATH="/opt/homebrew/bin:/usr/local/bin:${PATH}"
+export PATH="${HOME}/.local/bin:${HOME}/.bun/bin:/opt/homebrew/bin:/usr/local/bin:${PATH}"
+if [ "${MSLITE_RELEASE_LOG_DIR+x}" = x ]; then
+  [ -n "${MSLITE_RELEASE_LOG_DIR}" ] || {
+    echo 'release log folder must not be empty' >&2; exit 2
+  }
+else
+  MSLITE_RELEASE_LOG_DIR="${HOME}/Library/Logs/mslite-release"
+fi
+export MSLITE_RELEASE_LOG_DIR
 # 1 log per run, never overwritten, and a FAILED marker that stays until a release succeeds: a notification alone is missed
-LOG="${HOME}/Library/Logs/mslite-release/release-$(date +%Y%m%d-%H%M).log"
-FAILED="${HOME}/Library/Logs/mslite-release/FAILED"
+mkdir -p "${MSLITE_RELEASE_LOG_DIR}"
+timestamp=$(date +%Y%m%d-%H%M%S) || exit 1
+LOG=$(mktemp "${MSLITE_RELEASE_LOG_DIR}/release-${timestamp}.XXXXXX") || exit 1
+FAILED="${MSLITE_RELEASE_LOG_DIR}/FAILED"
 mkdir -p "$(dirname "${LOG}")"
 LATEST=$(gh api repos/musescore/MuseScore/releases/latest --jq .tag_name) || exit 1
 BRANCH=${MSCORE_BRANCH:-$(echo "${LATEST#v}" | cut -d. -f1-2)}
@@ -37,13 +47,16 @@ if [ -f "${FAILED}" ] && grep -q " at ${SHORT}: " "${FAILED}"; then
   exit 1
 fi
 if sh "${HERE}/release.sh" > "${LOG}" 2>&1 < /dev/null; then
-  rm -f "${FAILED}"
-  osascript -e "display notification \"Released ${BRANCH} at ${HEAD_SHA}\" with title \"MuseScoreLite\"" > /dev/null 2>&1
+  if [ "${MSCORE_SKIP_PUBLISH:-}" = 1 ]; then
+    echo "checked ${BRANCH} at ${HEAD_SHA}; publication skipped"
+  else
+    sh "${HERE}/tools/bounded-ui.sh" auto-release -e "display notification \"Released ${BRANCH} at ${HEAD_SHA}\" with title \"MuseScoreLite\"" > /dev/null
+  fi
   echo ok
   exit 0
 fi
 NOW=$(date +%Y-%m-%dT%H:%M)
 printf '%s %s at %s: %s\n' "${NOW}" "${BRANCH}" "${SHORT}" "${LOG}" >> "${FAILED}"
-osascript -e "display notification \"Release failed, see ${LOG}\" with title \"MuseScoreLite\"" > /dev/null 2>&1
+sh "${HERE}/tools/bounded-ui.sh" auto-release -e "display notification \"Release failed, see ${LOG}\" with title \"MuseScoreLite\"" > /dev/null
 tail -20 "${LOG}" >&2
 exit 1

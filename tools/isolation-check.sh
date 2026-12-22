@@ -28,7 +28,10 @@ while [ -z "${log}" ]; do
     if kill -0 "${LISTENER}" 2> /dev/null; then kill "${LISTENER}"; fi
     exit 1
   }
-  log=$(/usr/bin/find "${LISTENER_HOME}/mslite/logs" -name '*.log' 2> /dev/null | head -1)
+  if [ -d "${LISTENER_HOME}/mslite/logs" ]; then
+    logs=$(/usr/bin/find "${LISTENER_HOME}/mslite/logs" -name '*.log')
+    log=$(printf '%s\n' "${logs}" | head -1)
+  fi
   sleep 1
 done
 sleep 10

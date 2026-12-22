@@ -20,7 +20,8 @@ mkdir -p "${STAGE}/built.app"
 rsync -a --delete "${FROM}/" "${STAGE}/built.app/" < /dev/null
 BINARY="${STAGE}/built.app/Contents/MacOS/mscore"
 for dir in "${QT}/lib" "${DEPS}/lib"; do
-  otool -l "${BINARY}" | grep -q "path ${dir} " || install_name_tool -add_rpath "${dir}" "${BINARY}"
+  load_commands=$(otool -l "${BINARY}")
+  printf '%s\n' "${load_commands}" | grep -q "path ${dir} " || install_name_tool -add_rpath "${dir}" "${BINARY}"
 done
 codesign --force --sign - "${BINARY}" 2> /dev/null
 sh "${HERE}/pipeline-copy.sh" "${STAGE}/built.app" "${STAGE}/test.app" org.musescore.MuseScoreLite.test > /dev/null

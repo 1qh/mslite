@@ -3,6 +3,7 @@
 usage: prove.py <mscore binary> <out dir> <score.mscz>...
 """
 
+import argparse
 import json
 import pathlib
 import subprocess
@@ -62,10 +63,12 @@ def served(binary: str, jobs: list[tuple[pathlib.Path, pathlib.Path]], folder: p
 
 
 def main() -> None:
-    if len(sys.argv) < 4:
-        sys.exit("usage: prove.py <mscore binary> <out dir> <score.mscz>...")
-    binary, out = sys.argv[1], pathlib.Path(sys.argv[2])
-    scores = [pathlib.Path(p) for p in sys.argv[3:]]
+    parser = argparse.ArgumentParser(prog="prove.py")
+    parser.add_argument("binary")
+    parser.add_argument("out", type=pathlib.Path)
+    parser.add_argument("scores", type=pathlib.Path, nargs="+")
+    args = parser.parse_args()
+    binary, out, scores = args.binary, args.out, args.scores
     out.mkdir(parents=True, exist_ok=True)
     launched = sum(fresh(binary, s, out / f"fresh-{i}.pdf") for i, s in enumerate(scores))
     first = served(binary, [(s, out / f"served-{i}.pdf") for i, s in enumerate(scores)], out)

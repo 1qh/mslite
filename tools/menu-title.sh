@@ -9,8 +9,8 @@ set -eu
   echo "usage: menu-title.sh <test copy's mscore binary> <launches per score> <score>..." >&2
   exit 2
 }
-BINARY=$1
-LAUNCHES=$2
+BINARY=${1:?missing binary}
+LAUNCHES=${2:?missing launches}
 shift 2
 script_dir=$(dirname -- "$0")
 HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
@@ -32,7 +32,11 @@ for score in "$@"; do
     deadline=$((now + 60))
     # the window appears before the score has loaded, and until it has the title is rightly the app's own name, so the
     # readings start once the score window carries the score's name
-    until swift "${HERE}/tools/windows.swift" "${pid}" | grep "onscreen=true" | grep -qF " ${want}"; do
+    while :; do
+      rows=$(swift "${HERE}/tools/windows.swift" "${pid}")
+      if printf '%s\n' "${rows}" | awk -v want=" ${want}" '/onscreen=true/ && index($0, want) {found=1} END {exit !found}'; then
+        break
+      fi
       now=$(date +%s)
       [ "${now}" -le "${deadline}" ] || {
         echo "${want} launch ${launch}: no window showing the score within 60 s"
@@ -42,19 +46,21 @@ for score in "$@"; do
       }
       sleep 1
     done
-    osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${pid}) to true" \
+    sh "${HERE}/tools/bounded-ui.sh" menu-title -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${pid}) to true" \
       -e 'delay 1' > /dev/null
     seen=""
     for _ in 1 2 3 4; do
       sleep 2
-      title=$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is ${pid}) to get name of menu bar item 2 of menu bar 1")
+      title=$(sh "${HERE}/tools/bounded-ui.sh" menu-title -e "tell application \"System Events\" to tell (first process whose unix id is ${pid}) to get name of menu bar item 2 of menu bar 1")
       readings=$((readings + 1))
       seen="${seen} ${title}"
       [ "${title}" = "${want}" ] || wrong=$((wrong + 1))
     done
     echo "${want} launch ${launch}:${seen}"
-    sh "${HERE}/quit-app.sh" "${pid}" || echo "${want} launch ${launch}: ignored its quit"
+    quit=0
+    sh "${HERE}/quit-app.sh" "${pid}" || quit=$?
     rm -rf "${fresh}"
+    [ "${quit}" -eq 0 ] || exit "${quit}"
   done
 done
 [ "${wrong}" -eq 0 ] || {
