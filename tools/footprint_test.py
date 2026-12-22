@@ -93,7 +93,12 @@ def disabled_guard(helper: pathlib.Path, root: pathlib.Path, head: str, temporar
 
 
 def book_guard(helper: pathlib.Path, temporary: str) -> None:
-    """Prove hunk refusal and copy restoration with the shipping manifest."""
+    """Prove hunk refusal and copy restoration with the shipping manifest.
+
+    Raises:
+        RuntimeError: The guard fails to reject a whole-file reformat for exceeding the recorded footprint.
+
+    """
     root = pathlib.Path(temporary) / "repo"
     root.mkdir()
     git(root, "init", "-q")

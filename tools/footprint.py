@@ -123,7 +123,17 @@ def main() -> None:
         ranges: dict[str, list[list[int]]] = {}
         names = git(args.root, "diff", "--name-only", "--no-renames", "-z", args.base, args.head, "--")
         for name in filter(None, names.split("\0")):
-            patch = git(args.root, "diff", "--no-ext-diff", "--no-renames", "--unified=0", args.base, args.head, "--", name)
+            patch = git(
+                args.root,
+                "diff",
+                "--no-ext-diff",
+                "--no-renames",
+                "--unified=0",
+                args.base,
+                args.head,
+                "--",
+                name,
+            )
             ranges[name] = []
             for start, count in re.findall(r"^@@ -(\d+)(?:,(\d+))? \+", patch, re.MULTILINE):
                 low = int(start)

@@ -61,11 +61,12 @@ cleanup() {
   trap - EXIT
   for built_app in "${SRC}/applebuild/mscore.app" "${SRC}/applebuild/test/mscore.app"; do
     if [ -d "${built_app}" ]; then
-      if unregister_build_app "${built_app}"; then
-        :
-      else
-        cleanup_status=$?
-        [ "${cleanup_result}" -ne 0 ] || cleanup_result=${cleanup_status}
+      set +e
+      unregister_build_app "${built_app}"
+      cleanup_status=$?
+      set -e
+      if [ "${cleanup_result}" -eq 0 ]; then
+        cleanup_result=${cleanup_status}
       fi
     fi
   done
@@ -96,8 +97,8 @@ mkdir -p "${NOTES_DIR}"
 git -C "${SRC}" fetch --no-tags "https://github.com/${FORK}.git" refs/heads/lite:refs/remotes/origin/lite
 PREVIOUS_TAG=$(gh release view --repo "${FORK}" --json tagName --jq .tagName)
 git -C "${SRC}" fetch --no-tags "https://github.com/${FORK}.git" "+refs/tags/${PREVIOUS_TAG}:refs/mslite/previous-release"
-if python3 "${HERE}/tools/footprint.py" "${SRC}" "${HEAD_SHA}" lite refs/remotes/origin/lite --release refs/mslite/previous-release --manifest "${NOTES_DIR}/footprint-ranges.json" > "${NOTES_DIR}/footprint.json" 2> "${NOTES_DIR}/footprint.log" &&
-  GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.renames GIT_CONFIG_VALUE_0=false \
+if python3 "${HERE}/tools/footprint.py" "${SRC}" "${HEAD_SHA}" lite refs/remotes/origin/lite --release refs/mslite/previous-release --manifest "${NOTES_DIR}/footprint-ranges.json" > "${NOTES_DIR}/footprint.json" 2> "${NOTES_DIR}/footprint.log" \
+  && GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.renames GIT_CONFIG_VALUE_0=false \
     sh "${HOME}/book/fork-footprint.sh" "${SRC}" "${HEAD_SHA}" "${NOTES_DIR}/footprint-ranges.json" >> "${NOTES_DIR}/footprint.log" 2>&1; then
   cat "${NOTES_DIR}/footprint.json"
 else
