@@ -16,7 +16,7 @@ program = 'osascript'
 def fail(message, status=1):
     for line in message.splitlines():
         print(f'{action}: {line}', file=sys.stderr)
-    if action == 'accessibility':
+    if action == 'accessibility' and any(code in message for code in ('-1719', '-25211', 'not allowed assistive')):
         print(f'{action}: Allow /usr/bin/{program} and /bin/sh in System Settings > Privacy & Security > Accessibility', file=sys.stderr)
     sys.exit(status)
 
