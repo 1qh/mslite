@@ -5,6 +5,14 @@
 # usage: menu-title.sh <test copy's mscore binary> <launches per score> <score>...
 # MENU_TITLE_LOGS, when set, names a folder that keeps each launch's own output.
 set -eu
+script_dir=$(dirname -- "$0")
+HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
+if [ "$#" -eq 1 ] && [ "$1" = --preflight ]; then
+  exec sh "${HERE}/tools/bounded-ui.sh" accessibility -e 'tell application "System Events" to count UI elements of process "Dock"'
+fi
+menu_ui() {
+  sh "${HERE}/tools/bounded-ui.sh" menu-title "$@"
+}
 [ "$#" -ge 3 ] || {
   echo "usage: menu-title.sh <test copy's mscore binary> <launches per score> <score>..." >&2
   exit 2
@@ -12,8 +20,6 @@ set -eu
 BINARY=${1:?missing binary}
 LAUNCHES=${2:?missing launches}
 shift 2
-script_dir=$(dirname -- "$0")
-HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
 sh "${HERE}/tools/test-app.sh" "${BINARY}" "$@"
 wrong=0
 readings=0
@@ -46,12 +52,12 @@ for score in "$@"; do
       }
       sleep 1
     done
-    sh "${HERE}/tools/bounded-ui.sh" menu-title -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${pid}) to true" \
+    menu_ui -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${pid}) to true" \
       -e 'delay 1' > /dev/null
     seen=""
     for _ in 1 2 3 4; do
       sleep 2
-      title=$(sh "${HERE}/tools/bounded-ui.sh" menu-title -e "tell application \"System Events\" to tell (first process whose unix id is ${pid}) to get name of menu bar item 2 of menu bar 1")
+      title=$(menu_ui -e "tell application \"System Events\" to tell (first process whose unix id is ${pid}) to get name of menu bar item 2 of menu bar 1")
       readings=$((readings + 1))
       seen="${seen} ${title}"
       [ "${title}" = "${want}" ] || wrong=$((wrong + 1))

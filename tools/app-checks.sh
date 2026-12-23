@@ -12,6 +12,7 @@ SCORE=${2:?usage: app-checks.sh <app> <score> gates|features}
 KIND=${3:?usage: app-checks.sh <app> <score> gates|features}
 script_dir=$(dirname -- "$0")
 HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
+sh "${HERE}/tools/menu-title.sh" --preflight > /dev/null
 if [ ! -x "${HERE}/.venv/bin/python" ]; then
   sh "${HERE}/setup.sh"
 fi

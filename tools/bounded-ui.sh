@@ -3,16 +3,67 @@ set -eu
 action=${1:?usage: bounded-ui.sh action arguments...}
 shift
 exec /usr/bin/python3 - "${action}" "$@" << 'PY'
+import shutil
 import subprocess
 import sys
+import tempfile
+import time
+from pathlib import Path
 
-if len(sys.argv) < 3:
-    sys.exit('usage: bounded UI action arguments...')
-action = sys.argv[1]
+_, action, *arguments = sys.argv
+program = 'osascript'
+
+def fail(message, status=1):
+    for line in message.splitlines():
+        print(f'{action}: {line}', file=sys.stderr)
+    if action == 'accessibility':
+        print(f'{action}: Allow /usr/bin/{program} and /bin/sh in System Settings > Privacy & Security > Accessibility', file=sys.stderr)
+    sys.exit(status)
+
+script = shutil.which(program)
+if not script or not arguments:
+    fail(f'{program} and arguments required')
+job = """
+result=${1:?missing UI status path}
+shift
+"$@"
+status=$?
+printf '%s\\n' "$status" > "$result"
+exit "$status"
+"""
 try:
-    subprocess.run(['osascript', *sys.argv[2:]], stdin=subprocess.DEVNULL, timeout=15, check=True)
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        label = 'org.musescore.mslite.ui.' + root.name
+        out, err, result = root / 'out', root / 'err', root / 'status'
+        deadline = time.monotonic() + 15
+        try:
+            subprocess.run(['/bin/launchctl', 'submit', '-l', label, '-o', out, '-e', err,
+                            '--', '/bin/sh', '-c', job, action, result, script, *arguments],
+                           capture_output=True, timeout=15, check=True)
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    fail('UI timeout after 15 seconds', 124)
+                if result.exists():
+                    value = result.read_text()
+                    if value.endswith('\n'):
+                        break
+                time.sleep(min(remaining, 0.05))
+            status = int(value)
+            output = out.read_text()
+            errors = err.read_text()
+            if status:
+                fail(errors + output or f'UI failed with status {status}', status)
+            for line in errors.splitlines():
+                print(f'{action}: {line}', file=sys.stderr)
+            sys.stdout.write(output)
+        finally:
+            subprocess.run(['/bin/launchctl', 'remove', label], check=True, capture_output=True, timeout=15)
 except subprocess.TimeoutExpired:
-    sys.exit(f'{action}: UI timeout after 15 seconds')
-except (OSError, subprocess.CalledProcessError) as error:
-    sys.exit(f'{action}: UI failed: {error}')
+    fail('launchctl timed out', 124)
+except subprocess.CalledProcessError as error:
+    fail(error.stderr.decode() or str(error), error.returncode)
+except (OSError, ValueError) as error:
+    fail(str(error))
 PY

@@ -17,6 +17,7 @@ fi
 trap 'rm -f "$0"' EXIT
 HERE=${MSLITE_SCRIPT_HOME}
 unset MSLITE_SCRIPT_HOME
+sh "${HERE}/tools/menu-title.sh" --preflight > /dev/null
 if [ "${MSLITE_RELEASE_LOG_DIR+x}" = x ]; then
   [ -n "${MSLITE_RELEASE_LOG_DIR}" ] || {
     echo 'release log folder must not be empty' >&2; exit 2
