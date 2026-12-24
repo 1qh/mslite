@@ -7,11 +7,21 @@
 set -eu
 script_dir=$(dirname -- "$0")
 HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
+driver="${HERE}/tools/bounded-ui.sh"
 if [ "$#" -eq 1 ] && [ "$1" = --preflight ]; then
-  exec sh "${HERE}/tools/bounded-ui.sh" accessibility -e 'tell application "System Events" to count UI elements of process "Dock"'
+  sh "${driver}" accessibility -e 'tell application "System Events" to count UI elements of process "Dock"'
+  capture_dir=$(mktemp -d)
+  trap 'rm -f "${capture_dir}/screen.png"; rmdir "${capture_dir}"' EXIT
+  status=0
+  sh "${driver}" screen-recording screencapture -x -m "${capture_dir}/screen.png" || status=$?
+  if [ "${status}" -ne 0 ] || [ ! -s "${capture_dir}/screen.png" ]; then
+    echo 'screen-recording: Allow /usr/sbin/screencapture and /bin/sh in System Settings > Privacy & Security > Screen & System Audio Recording' >&2
+    exit 1
+  fi
+  exit 0
 fi
 menu_ui() {
-  sh "${HERE}/tools/bounded-ui.sh" menu-title "$@"
+  sh "${driver}" menu-title "$@"
 }
 [ "$#" -ge 3 ] || {
   echo "usage: menu-title.sh <test copy's mscore binary> <launches per score> <score>..." >&2

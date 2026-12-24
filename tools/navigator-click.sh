@@ -13,6 +13,7 @@ SCORE=${2:?missing score}
 OUT=${3:?missing out}
 script_dir=$(dirname -- "$0")
 HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
+driver="${HERE}/tools/bounded-ui.sh"
 sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
 mkdir -p "${OUT}"
 FRESH=$(mktemp -d)
@@ -46,7 +47,7 @@ quit_done=0
 trap cleanup EXIT
 front="tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true"
 # zoom the score in first, so the view holds part of page 1 and a click on page 2 has somewhere to move it
-sh "${HERE}/tools/bounded-ui.sh" navigator-click -e "${front}" -e 'delay 2' \
+sh "${driver}" navigator-click -e "${front}" -e 'delay 2' \
   -e 'tell application "System Events" to repeat 4 times' -e 'keystroke "=" using command down' -e 'delay 0.5' -e 'end repeat' \
   -e "tell application \"System Events\" to tell (first process whose unix id is ${PID}) to click menu item \"Navigator\" of menu 1 of menu bar item \"View\" of menu bar 1" \
   -e 'delay 3' < /dev/null > /dev/null
@@ -62,17 +63,17 @@ size=$(printf '%s\n' "${navigator}" | awk '{print $3}')
 origin=$(printf '%s\n' "${navigator}" | sed -E 's/.* at=([0-9.]+),([0-9.]+).*/\1 \2/')
 x=$(printf '%s %s\n' "${size}" "${origin}" | awk -F'[x ]' '{printf "%d", $3 + $1 * 0.75}')
 y=$(printf '%s %s\n' "${size}" "${origin}" | awk -F'[x ]' '{printf "%d", $(4) + $(2) * 0.75}')
-screencapture -x -o -l "${main_id}" "${OUT}/before.png"
+sh "${driver}" navigator-click screencapture -x -o -l "${main_id}" "${OUT}/before.png"
 sleep 2
-screencapture -x -o -l "${main_id}" "${OUT}/still.png"
-sh "${HERE}/tools/bounded-ui.sh" navigator-click -e "${front}" -e 'delay 1' < /dev/null > /dev/null
+sh "${driver}" navigator-click screencapture -x -o -l "${main_id}" "${OUT}/still.png"
+sh "${driver}" navigator-click -e "${front}" -e 'delay 1' < /dev/null > /dev/null
 swift "${HERE}/tools/click.swift" "${x}" "${y}"
 sleep 2
 # the Navigator covers most of the score window, which macOS may leave undrawn, so close it before the capture
-sh "${HERE}/tools/bounded-ui.sh" navigator-click -e "${front}" -e 'delay 1' \
+sh "${driver}" navigator-click -e "${front}" -e 'delay 1' \
   -e "tell application \"System Events\" to tell (first process whose unix id is ${PID}) to click menu item \"Navigator\" of menu 1 of menu bar item \"View\" of menu bar 1" \
   -e 'delay 2' < /dev/null > /dev/null
-screencapture -x -o -l "${main_id}" "${OUT}/after.png"
+sh "${driver}" navigator-click screencapture -x -o -l "${main_id}" "${OUT}/after.png"
 quit=0
 sh "${HERE}/quit-app.sh" "${PID}" || quit=$?
 quit_done=1

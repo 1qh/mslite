@@ -13,6 +13,7 @@ SCORE=${2:?missing score}
 SHOTS=${3:?missing shots}
 PLAY_SECONDS=${4:-6}
 HERE=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+driver="${HERE}/tools/bounded-ui.sh"
 sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
 # the app alone gets its own temp folder, where MuseScore keeps the socket its instances find each other by, so it
 # can never reach a copy of the app the owner has open, and an empty home, so its data folder starts empty; the
@@ -41,19 +42,19 @@ while :; do
 done
 sleep 5
 # the menu bar exists only for the frontmost app, so bring it forward before any menu click
-sh "${HERE}/tools/bounded-ui.sh" drive-play -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
+sh "${driver}" drive-play -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
   -e 'delay 2' > /dev/null
 # open each View menu item DRIVE_PANELS names (comma separated), so floating panels show as windows of their own
 panels=$(printf '%s\n' "${DRIVE_PANELS:-}" | tr ',' '\n')
 while IFS= read -r panel; do
   [ -n "${panel}" ] || continue
-  sh "${HERE}/tools/bounded-ui.sh" drive-play -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
+  sh "${driver}" drive-play -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
     -e 'delay 1' -e "tell application \"System Events\" to tell (first process whose unix id is ${PID}) to click menu item \"${panel}\" of menu 1 of menu bar item \"View\" of menu bar 1" < /dev/null > /dev/null
   sleep 2
 done << EOF
 ${panels}
 EOF
-sh "${HERE}/tools/bounded-ui.sh" drive-play -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
+sh "${driver}" drive-play -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
   -e 'delay 1' -e 'tell application "System Events" to key code 49' > /dev/null
 sleep "${PLAY_SECONDS}"
 count=0
@@ -61,7 +62,7 @@ shown=$(onscreen)
 ids=$(printf '%s\n' "${shown}" | sed -n 's/.* id=\([0-9]*\).*/\1/p')
 for id in ${ids}; do
   count=$((count + 1))
-  screencapture -x -o -l "${id}" "${SHOTS}/window-${count}.png"
+  sh "${driver}" drive-play screencapture -x -o -l "${id}" "${SHOTS}/window-${count}.png"
   sips -Z 1600 "${SHOTS}/window-${count}.png" --out "${SHOTS}/window-${count}.png" > /dev/null
 done
 # every window, floating panels above all, must lie inside the screen's visible area, where a capture of the window

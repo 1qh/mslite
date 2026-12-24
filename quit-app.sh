@@ -4,8 +4,9 @@
 # and an app that ignores its quit is holding a modal dialog.
 # usage: quit-app.sh <pid>
 PID=${1:?usage: quit-app.sh <pid>}
+driver="$(dirname -- "$0")/tools/bounded-ui.sh"
 request=0
-sh "$(dirname -- "$0")/tools/bounded-ui.sh" quit-app -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier(${PID}).terminate" > /dev/null || request=$?
+sh "${driver}" quit-app -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier(${PID}).terminate" > /dev/null || request=$?
 deadline=$(($(date +%s) + 10))
 while kill -0 "${PID}" 2> /dev/null; do
   now=$(date +%s)
@@ -17,7 +18,7 @@ while kill -0 "${PID}" 2> /dev/null; do
     ids=$(printf '%s\n' "${rows}" | sed -n 's/.* id=\([0-9]*\).*/\1/p') || exit $?
     for id in ${ids}; do
       shot="${TMPDIR:-/tmp}/quit-app-${PID}-${id}.png"
-      screencapture -x -o -l "${id}" "${shot}" 2> /dev/null && shots="${shots} ${shot}"
+      sh "${driver}" quit-app screencapture -x -o -l "${id}" "${shot}" 2> /dev/null && shots="${shots} ${shot}"
     done
     echo "quit-app: ${PID} ignored its quit for 10 s and was killed; a modal dialog was holding it; its windows:${shots:- none on screen}" >&2
     kill "${PID}" 2> /dev/null

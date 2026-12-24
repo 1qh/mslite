@@ -12,6 +12,8 @@ from pathlib import Path
 
 _, action, *arguments = sys.argv
 program = 'osascript'
+if arguments and arguments[0] in (program, 'screencapture'):
+    program = arguments.pop(0)
 
 def fail(message, status=1):
     for line in message.splitlines():
@@ -23,6 +25,8 @@ def fail(message, status=1):
 script = shutil.which(program)
 if not script or not arguments:
     fail(f'{program} and arguments required')
+if program == 'screencapture':
+    arguments[-1] = str(Path(arguments[-1]).absolute())
 job = """
 result=${1:?missing UI status path}
 shift

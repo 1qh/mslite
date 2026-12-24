@@ -12,6 +12,7 @@ SCORE=${2:?missing score}
 OUT=${3:?missing out}
 script_dir=$(dirname -- "$0")
 HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
+driver="${HERE}/tools/bounded-ui.sh"
 sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
 mkdir -p "${OUT}"
 FRESH=$(mktemp -d)
@@ -53,8 +54,8 @@ focus() {
   swift "${HERE}/tools/click.swift" "${spot_x}" "${spot_y}"
   sleep 1
 }
-key() { sh "${HERE}/tools/bounded-ui.sh" keyboard-check -e "${front}" -e 'delay 0.5' -e "tell application \"System Events\" to ${1:?usage: key <AppleScript command>}" < /dev/null > /dev/null; }
-sh "${HERE}/tools/bounded-ui.sh" keyboard-check -e "${front}" -e 'delay 1' -e "${menu}" -e 'delay 2' < /dev/null > /dev/null
+key() { sh "${driver}" keyboard-check -e "${front}" -e 'delay 0.5' -e "tell application \"System Events\" to ${1:?usage: key <AppleScript command>}" < /dev/null > /dev/null; }
+sh "${driver}" keyboard-check -e "${front}" -e 'delay 1' -e "${menu}" -e 'delay 2' < /dev/null > /dev/null
 focus
 key "key code 49"
 sleep 3
@@ -63,11 +64,11 @@ key "key code 49"
 sleep 2
 main=$(window)
 id=$(printf '%s\n' "${main}" | sed -E 's/.* id=([0-9]+) .*/\1/')
-screencapture -x -o -l "${id}" "${OUT}/paused.png"
+sh "${driver}" keyboard-check screencapture -x -o -l "${id}" "${OUT}/paused.png"
 focus
 key 'keystroke "a" using command down'
 sleep 2
-screencapture -x -o -l "${id}" "${OUT}/selected.png"
+sh "${driver}" keyboard-check screencapture -x -o -l "${id}" "${OUT}/selected.png"
 actions=$(grep -a "try call action" "${OUT}/app.log")
 actions=$(printf '%s\n' "${actions}" | sed 's/.*try call action: //')
 actions=$(printf '%s\n' "${actions}" | tr -d '\033')
