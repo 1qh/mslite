@@ -90,14 +90,15 @@ def launch_log(binary: pathlib.Path, score: pathlib.Path) -> tuple[str, bool]:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        swift = shutil.which("swift") or "swift"
+        driver = HERE / "tools/bounded-ui.sh"
+        windows = HERE / ".build/ui-tools/windows"
         deadline = time.monotonic() + LOG_WAIT_SECONDS
         shown = False
         while not shown and time.monotonic() < deadline and process.poll() is None:
             listing = subprocess.run(
-                [swift, str(HERE / "tools" / "windows.swift"), str(process.pid)],
+                ["/bin/sh", str(driver), "windows", str(windows), str(process.pid)],
                 stdin=subprocess.DEVNULL,
-                capture_output=True,
+                stdout=subprocess.PIPE,
                 text=True,
                 check=False,
             ).stdout
@@ -110,7 +111,6 @@ def launch_log(binary: pathlib.Path, score: pathlib.Path) -> tuple[str, bool]:
             raise RuntimeError(msg)
         time.sleep(SETTLE_SECONDS)
         logs = sorted((home / "mslite" / "logs").glob("*.log"))
-        driver = HERE / "tools/bounded-ui.sh"
         front = (
             f'tell application "System Events" to set frontmost of (first process whose unix id is {process.pid}) to true'
         )

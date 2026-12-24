@@ -12,7 +12,7 @@ from pathlib import Path
 
 _, action, *arguments = sys.argv
 program = 'osascript'
-if arguments and arguments[0] in (program, 'screencapture', 'swift'):
+if arguments and (arguments[0] in (program, 'screencapture') or Path(arguments[0]).is_absolute()):
     program = arguments.pop(0)
 
 def fail(message, status=1):
@@ -23,7 +23,9 @@ def fail(message, status=1):
     sys.exit(status)
 
 script = shutil.which(program)
-if not script or not arguments:
+if not script:
+    fail(f'{program} missing or not executable')
+if not arguments and not Path(program).is_absolute():
     fail(f'{program} and arguments required')
 if program == 'screencapture':
     arguments[-1] = str(Path(arguments[-1]).absolute())

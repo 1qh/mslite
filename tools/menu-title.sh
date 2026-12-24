@@ -9,6 +9,7 @@ script_dir=$(dirname -- "$0")
 HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
 driver="${HERE}/tools/bounded-ui.sh"
 if [ "$#" -eq 1 ] && [ "$1" = --preflight ]; then
+  sh "${HERE}/tools/build-ui.sh"
   sh "${driver}" accessibility -e 'tell application "System Events" to count UI elements of process "Dock"'
   capture_dir=$(mktemp -d)
   trap 'rm -f "${capture_dir}/screen.png"; rmdir "${capture_dir}"' EXIT
@@ -49,7 +50,7 @@ for score in "$@"; do
     # the window appears before the score has loaded, and until it has the title is rightly the app's own name, so the
     # readings start once the score window carries the score's name
     while :; do
-      rows=$(sh "${HERE}/tools/bounded-ui.sh" windows swift "${HERE}/tools/windows.swift" "${pid}")
+      rows=$(sh "${HERE}/tools/bounded-ui.sh" windows "${HERE}/.build/ui-tools/windows" "${pid}")
       if printf '%s\n' "${rows}" | awk -v want=" ${want}" '/onscreen=true/ && index($0, want) {found=1} END {exit !found}'; then
         break
       fi

@@ -24,7 +24,7 @@ HOME="${FRESH}" TMPDIR="${FRESH}" "${BINARY}" "${SCORE}" < /dev/null > "${SHOTS}
 PID=$!
 # the score window sits at layer 0 and floating panels at layer 3
 onscreen() {
-  rows=$(sh "${HERE}/tools/bounded-ui.sh" windows swift "${HERE}/tools/windows.swift" "${PID}")
+  rows=$(sh "${HERE}/tools/bounded-ui.sh" windows "${HERE}/.build/ui-tools/windows" "${PID}")
   printf '%s\n' "${rows}" | awk '$(1) == "layer" && ($(2) == 0 || $(2) == 3) && $(4) == "onscreen=true"'
 }
 now=$(date +%s)
@@ -68,7 +68,7 @@ done
 # every window, floating panels above all, must lie inside the screen's visible area, where a capture of the window
 # alone cannot tell
 placed=0
-swift "${HERE}/tools/onscreen.swift" "${PID}" > "${SHOTS}/onscreen.txt" 2>&1 || placed=1
+sh "${driver}" onscreen "${HERE}/.build/ui-tools/onscreen" "${PID}" > "${SHOTS}/onscreen.txt" 2>&1 || placed=1
 quit=0
 sh "${HERE}/quit-app.sh" "${PID}" || quit=$?
 rm -rf "${FRESH}"

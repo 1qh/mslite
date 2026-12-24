@@ -20,7 +20,7 @@ FRESH=$(mktemp -d)
 HOME="${FRESH}" TMPDIR="${FRESH}" "${BINARY}" "${SCORE}" < /dev/null > "${OUT}/app.log" 2>&1 &
 PID=$!
 window() {
-  rows=$(sh "${HERE}/tools/bounded-ui.sh" windows swift "${HERE}/tools/windows.swift" "${PID}")
+  rows=$(sh "${HERE}/tools/bounded-ui.sh" windows "${HERE}/.build/ui-tools/windows" "${PID}")
   printf '%s\n' "${rows}" | awk -v layer="${1:?usage: window <layer>}" '$(1) == "layer" && $(2) == layer && $(4) == "onscreen=true" {print; exit}'
 }
 now=$(date +%s)
@@ -67,7 +67,7 @@ sh "${driver}" navigator-click screencapture -x -o -l "${main_id}" "${OUT}/befor
 sleep 2
 sh "${driver}" navigator-click screencapture -x -o -l "${main_id}" "${OUT}/still.png"
 sh "${driver}" navigator-click -e "${front}" -e 'delay 1' < /dev/null > /dev/null
-sh "${driver}" navigator-click swift "${HERE}/tools/click.swift" "${x}" "${y}" < /dev/null
+sh "${driver}" navigator-click "${HERE}/.build/ui-tools/click" "${x}" "${y}" < /dev/null
 sleep 2
 # the Navigator covers most of the score window, which macOS may leave undrawn, so close it before the capture
 sh "${driver}" navigator-click -e "${front}" -e 'delay 1' \

@@ -75,15 +75,17 @@ set -eu
 kill "${1:?pid required}"
 exit 3
 EOF
-cat > "${WORK}/bin/swift" << 'EOF'
+mkdir -p "${WORK}/.build/ui-tools"
+cat > "${WORK}/.build/ui-tools/windows" << 'EOF'
 #!/bin/sh
 set -eu
-case "${1:?script required}" in
-  */windows.swift)
+FIXTURE_PIDS="$(dirname -- "$0")/../../pids"
+case "$0" in
+  */windows)
     now=$(date +%s)
     deadline=$((now + 3))
     while :; do
-      ready=$(awk -v pid="${2:?pid required}" '$0 == pid {found=1} END {print found+0}' "${FIXTURE_PIDS}")
+      ready=$(awk -v pid="${1:?pid required}" '$0 == pid {found=1} END {print found+0}' "${FIXTURE_PIDS}")
       [ "${ready}" -eq 0 ] || break
       now=$(date +%s)
       [ "${now}" -le "${deadline}" ] || {
@@ -94,10 +96,13 @@ case "${1:?script required}" in
     done
     printf '%s\n' 'layer 0 1200x800 onscreen=true id=101 at=0,0 Score' 'layer 3 400x200 onscreen=true id=102 at=0,0 Navigator'
     ;;
-  */onscreen.swift|*/click.swift) ;;
+  */onscreen|*/click) ;;
   *) exit 2 ;;
 esac
 EOF
+cp "${WORK}/.build/ui-tools/windows" "${WORK}/.build/ui-tools/onscreen"
+cp "${WORK}/.build/ui-tools/windows" "${WORK}/.build/ui-tools/click"
+chmod +x "${WORK}/.build/ui-tools/"*
 cat > "${WORK}/bin/osascript" << 'EOF'
 #!/bin/sh
 set -eu
