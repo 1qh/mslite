@@ -67,7 +67,7 @@ sh "${driver}" navigator-click screencapture -x -o -l "${main_id}" "${OUT}/befor
 sleep 2
 sh "${driver}" navigator-click screencapture -x -o -l "${main_id}" "${OUT}/still.png"
 sh "${driver}" navigator-click -e "${front}" -e 'delay 1' < /dev/null > /dev/null
-swift "${HERE}/tools/click.swift" "${x}" "${y}"
+sh "${driver}" navigator-click swift "${HERE}/tools/click.swift" "${x}" "${y}" < /dev/null
 sleep 2
 # the Navigator covers most of the score window, which macOS may leave undrawn, so close it before the capture
 sh "${driver}" navigator-click -e "${front}" -e 'delay 1' \

@@ -12,7 +12,7 @@ from pathlib import Path
 
 _, action, *arguments = sys.argv
 program = 'osascript'
-if arguments and arguments[0] in (program, 'screencapture'):
+if arguments and arguments[0] in (program, 'screencapture', 'swift'):
     program = arguments.pop(0)
 
 def fail(message, status=1):

@@ -51,7 +51,7 @@ origin=$(printf '%s\n' "${main}" | sed -E 's/.* at=([0-9.]+),([0-9.]+).*/\1 \2/'
 spot_x=$(printf '%s %s\n' "${size}" "${origin}" | awk -F'[x ]' '{printf "%d", $3 + $1 * 0.985}')
 spot_y=$(printf '%s %s\n' "${size}" "${origin}" | awk -F'[x ]' '{printf "%d", $(4) + $(2) * 0.9}')
 focus() {
-  swift "${HERE}/tools/click.swift" "${spot_x}" "${spot_y}"
+  sh "${driver}" keyboard-check swift "${HERE}/tools/click.swift" "${spot_x}" "${spot_y}" < /dev/null
   sleep 1
 }
 key() { sh "${driver}" keyboard-check -e "${front}" -e 'delay 0.5' -e "tell application \"System Events\" to ${1:?usage: key <AppleScript command>}" < /dev/null > /dev/null; }
