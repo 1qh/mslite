@@ -26,7 +26,7 @@ cleanup() {
 }
 trap cleanup EXIT
 window() {
-  rows=$(swift "${HERE}/tools/windows.swift" "${PID}")
+  rows=$(sh "${HERE}/tools/bounded-ui.sh" windows swift "${HERE}/tools/windows.swift" "${PID}")
   printf '%s\n' "${rows}" | awk '$(1) == "layer" && $(2) == 0 && $(4) == "onscreen=true" {print; exit}'
 }
 now=$(date +%s)

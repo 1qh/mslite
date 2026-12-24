@@ -1,6 +1,6 @@
 """Refuse a relative QML import that names a folder none of whose files a CMake list compiles in.
 
-usage: python3 qml-imports.py <source tree>
+usage: python3 tools/qml_imports.py <source tree>
 QML resolves imports only at launch, so an import of a folder removed from the build compiles cleanly and opens no window.
 """
 
@@ -65,7 +65,7 @@ def main() -> int:
 
     """
     if len(sys.argv) != ARGC:
-        sys.stderr.write("usage: qml-imports.py <source tree>\n")
+        sys.stderr.write("usage: python3 tools/qml_imports.py <source tree>\n")
         return 2
     judged, dead = dead_imports(pathlib.Path(sys.argv[1]) / "src")
     if judged == 0:

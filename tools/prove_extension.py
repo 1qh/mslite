@@ -1,6 +1,6 @@
 """Prove the seating extension run through --serve saves the same score and render as a fresh launch.
 
-usage: prove_extension.py <mscore binary> <extension uri> <out dir> <score.mscz>...
+usage: python3 -m tools.prove_extension <mscore binary> <extension uri> <out dir> <score.mscz>...
 """
 
 import argparse
@@ -11,7 +11,7 @@ import sys
 import time
 import zipfile
 
-from prove import layout
+from tools.prove import layout
 
 
 def mscx(path: pathlib.Path) -> str:
@@ -20,7 +20,7 @@ def mscx(path: pathlib.Path) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="prove_extension.py")
+    parser = argparse.ArgumentParser(prog="python3 -m tools.prove_extension")
     parser.add_argument("binary")
     parser.add_argument("uri")
     parser.add_argument("out", type=pathlib.Path)

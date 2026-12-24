@@ -20,7 +20,7 @@ FRESH=$(mktemp -d)
 HOME="${FRESH}" TMPDIR="${FRESH}" "${BINARY}" "${SCORE}" < /dev/null > "${OUT}/app.log" 2>&1 &
 PID=$!
 window() {
-  rows=$(swift "${HERE}/tools/windows.swift" "${PID}")
+  rows=$(sh "${HERE}/tools/bounded-ui.sh" windows swift "${HERE}/tools/windows.swift" "${PID}")
   printf '%s\n' "${rows}" | awk -v layer="${1:?usage: window <layer>}" '$(1) == "layer" && $(2) == layer && $(4) == "onscreen=true" {print; exit}'
 }
 now=$(date +%s)

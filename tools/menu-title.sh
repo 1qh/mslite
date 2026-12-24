@@ -49,7 +49,7 @@ for score in "$@"; do
     # the window appears before the score has loaded, and until it has the title is rightly the app's own name, so the
     # readings start once the score window carries the score's name
     while :; do
-      rows=$(swift "${HERE}/tools/windows.swift" "${pid}")
+      rows=$(sh "${HERE}/tools/bounded-ui.sh" windows swift "${HERE}/tools/windows.swift" "${pid}")
       if printf '%s\n' "${rows}" | awk -v want=" ${want}" '/onscreen=true/ && index($0, want) {found=1} END {exit !found}'; then
         break
       fi

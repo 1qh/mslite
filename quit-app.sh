@@ -14,7 +14,7 @@ while kill -0 "${PID}" 2> /dev/null; do
     # only the app's own windows, never the whole screen, which holds whatever else the owner has open
     shots=""
     here=$(dirname -- "$0")
-    rows=$(swift "${here}/tools/windows.swift" "${PID}" 2> /dev/null) || exit $?
+    rows=$(sh "${here}/tools/bounded-ui.sh" windows swift "${here}/tools/windows.swift" "${PID}" 2> /dev/null) || exit $?
     ids=$(printf '%s\n' "${rows}" | sed -n 's/.* id=\([0-9]*\).*/\1/p') || exit $?
     for id in ${ids}; do
       shot="${TMPDIR:-/tmp}/quit-app-${PID}-${id}.png"

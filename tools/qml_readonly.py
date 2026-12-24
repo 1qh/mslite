@@ -1,6 +1,6 @@
 """Refuse an assignment to a positioner's own implicit size in compiled QML.
 
-usage: python3 qml-readonly.py <source tree>
+usage: python3 tools/qml_readonly.py <source tree>
 A Column, Row, Grid or Flow computes its implicitWidth and implicitHeight from its children, so QML refuses an
 assignment to them at launch and the whole window fails to load, while the build compiles cleanly.
 """
@@ -67,7 +67,7 @@ def main() -> int:
 
     """
     if len(sys.argv) != ARGC:
-        sys.stderr.write("usage: qml-readonly.py <source tree>\n")
+        sys.stderr.write("usage: python3 tools/qml_readonly.py <source tree>\n")
         return 2
     src = pathlib.Path(sys.argv[1]) / "src"
     files = compiled_qml(src)

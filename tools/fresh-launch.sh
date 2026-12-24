@@ -37,7 +37,7 @@ if [ -z "${log}" ]; then
 fi
 sleep 20
 failed=$(awk '/Failed to load main qml/ {count++} END {print count+0}' "${log}")
-rows=$(swift "${HERE}/tools/windows.swift" "${PID}")
+rows=$(sh "${HERE}/tools/bounded-ui.sh" windows swift "${HERE}/tools/windows.swift" "${PID}")
 windows=$(printf '%s\n' "${rows}" | awk '$1 == "layer" && $2 == 0 && $4 == "onscreen=true"')
 count=$(printf '%s\n' "${windows}" | awk 'NF {count++} END {print count+0}')
 quit=0

@@ -24,7 +24,7 @@ HOME="${FRESH}" TMPDIR="${FRESH}" "${BINARY}" "${SCORE}" < /dev/null > "${SHOTS}
 PID=$!
 # the score window sits at layer 0 and floating panels at layer 3
 onscreen() {
-  rows=$(swift "${HERE}/tools/windows.swift" "${PID}")
+  rows=$(sh "${HERE}/tools/bounded-ui.sh" windows swift "${HERE}/tools/windows.swift" "${PID}")
   printf '%s\n' "${rows}" | awk '$(1) == "layer" && ($(2) == 0 || $(2) == 3) && $(4) == "onscreen=true"'
 }
 now=$(date +%s)

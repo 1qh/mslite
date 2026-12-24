@@ -113,11 +113,11 @@ if [ ! -x "${HERE}/.venv/bin/python" ]; then
   sh "${HERE}/setup.sh"
 fi
 cd "${SRC}"
-if ! python3 "${HERE}/qml-imports.py" . > "${NOTES_DIR}/qml-imports.log" 2>&1; then
+if ! python3 "${HERE}/tools/qml_imports.py" . > "${NOTES_DIR}/qml-imports.log" 2>&1; then
   cat "${NOTES_DIR}/qml-imports.log" >&2
   exit 1
 fi
-if ! python3 "${HERE}/qml-readonly.py" . > "${NOTES_DIR}/qml-readonly.log" 2>&1; then
+if ! python3 "${HERE}/tools/qml_readonly.py" . > "${NOTES_DIR}/qml-readonly.log" 2>&1; then
   cat "${NOTES_DIR}/qml-readonly.log" >&2
   exit 1
 fi

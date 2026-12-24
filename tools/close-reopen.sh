@@ -15,7 +15,7 @@ HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
 sh "${HERE}/tools/test-app.sh" "${APP}/Contents/MacOS/mscore" "${SCORE}"
 FRESH=$(mktemp -d)
 windows() {
-  rows=$(swift "${HERE}/tools/windows.swift" "${1:?usage: windows <pid>}")
+  rows=$(sh "${HERE}/tools/bounded-ui.sh" windows swift "${HERE}/tools/windows.swift" "${1:?usage: windows <pid>}")
   printf '%s\n' "${rows}" | awk '$1 == "layer" && $2 == 0 && $4 == "onscreen=true" {count++} END {print count+0}'
 }
 HOME="${FRESH}" TMPDIR="${FRESH}" "${APP}/Contents/MacOS/mscore" "${SCORE}" < /dev/null > /dev/null 2>&1 &
@@ -61,7 +61,7 @@ quit=0
 if kill -0 "${AGAIN}" 2> /dev/null; then
   window_count=$(windows "${AGAIN}")
   echo "reopen: process alive, ${window_count} window"
-  rows=$(swift "${HERE}/tools/windows.swift" "${AGAIN}")
+  rows=$(sh "${HERE}/tools/bounded-ui.sh" windows swift "${HERE}/tools/windows.swift" "${AGAIN}")
   printf '%s\n' "${rows}" | grep "onscreen=true"
   if sh "${HERE}/quit-app.sh" "${AGAIN}"; then
     echo "reopen: quit cleanly"

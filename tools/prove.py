@@ -1,6 +1,6 @@
 """Prove a served render equals a fresh launch's, position for position, and time both.
 
-usage: prove.py <mscore binary> <out dir> <score.mscz>...
+usage: python3 -m tools.prove <mscore binary> <out dir> <score.mscz>...
 """
 
 import argparse
@@ -63,7 +63,7 @@ def served(binary: str, jobs: list[tuple[pathlib.Path, pathlib.Path]], folder: p
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="prove.py")
+    parser = argparse.ArgumentParser(prog="python3 -m tools.prove")
     parser.add_argument("binary")
     parser.add_argument("out", type=pathlib.Path)
     parser.add_argument("scores", type=pathlib.Path, nargs="+")
