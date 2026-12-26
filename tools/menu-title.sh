@@ -24,6 +24,22 @@ fi
 menu_ui() {
   sh "${driver}" menu-title "$@"
 }
+window_query() {
+  query="tell application \"System Events\"
+    set resultRows to \"\"
+    if exists (first process whose unix id is ${1:?missing pid}) then
+      repeat with win in windows of (first process whose unix id is ${1})
+        set winTitle to name of win
+        if winTitle is not missing value then
+          set {x, y} to position of win
+          set {w, h} to size of win
+          set resultRows to resultRows & w & \"x\" & h & \" at=\" & x & \",\" & y & \" \" & winTitle & linefeed
+        end if
+      end repeat
+    end if
+    return resultRows
+  end tell"
+}
 [ "$#" -ge 3 ] || {
   echo "usage: menu-title.sh <test copy's mscore binary> <launches per score> <score>..." >&2
   exit 2
@@ -45,13 +61,22 @@ for score in "$@"; do
     [ -z "${MENU_TITLE_LOGS:-}" ] || log="${MENU_TITLE_LOGS}/${want}-${launch}.log"
     HOME="${fresh}" TMPDIR="${fresh}" "${BINARY}" "${score}" < /dev/null > "${log}" 2>&1 &
     pid=$!
+    window_query "${pid}"
     now=$(date +%s)
     deadline=$((now + 60))
     # the window appears before the score has loaded, and until it has the title is rightly the app's own name, so the
     # readings start once the score window carries the score's name
     while :; do
       rows=$(sh "${HERE}/tools/bounded-ui.sh" windows "${HERE}/.build/ui-tools/windows" "${pid}")
-      if printf '%s\n' "${rows}" | awk -v want=" ${want}" '/onscreen=true/ && index($0, want) {found=1} END {exit !found}'; then
+      titles=$(sh "${driver}" menu-title -e "${query}") || {
+        sh "${HERE}/quit-app.sh" "${pid}"
+        rm -rf "${fresh}"
+        exit 1
+      }
+      if printf '%s\n' "${rows}" "${titles}" | awk -v want="${want}" '
+        $1 == "layer" && $4 == "onscreen=true" {shown[$3, $7]=1}
+        ($1, $2) in shown && index($0, $1 " " $2 " " want) == 1 {found=1}
+        END {exit !found}'; then
         break
       fi
       now=$(date +%s)

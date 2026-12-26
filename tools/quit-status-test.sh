@@ -94,7 +94,7 @@ case "$0" in
       }
       /bin/sleep 0.01
     done
-    printf '%s\n' 'layer 0 1200x800 onscreen=true id=101 at=0,0 Score' 'layer 3 400x200 onscreen=true id=102 at=0,0 Navigator'
+    printf '%s\n' 'layer 0 1200x800 onscreen=true alpha=1 id=101 at=0,0' 'layer 3 400x200 onscreen=true alpha=1 id=102 at=0,0'
     ;;
   */onscreen) ;;
   *) exit 2 ;;
@@ -105,7 +105,11 @@ chmod +x "${WORK}/.build/ui-tools/"*
 cat > "${WORK}/bin/osascript" << 'EOF'
 #!/bin/sh
 set -eu
-case "$*" in *'get name of menu bar item 2'*) printf '%s\n' Score ;; *) ;; esac
+case "$*" in
+  *'name of win'*) printf '%s\n' '1200x800 at=0,0 Score' ;;
+  *'get name of menu bar item 2'*) printf '%s\n' Score ;;
+  *) ;;
+esac
 EOF
 cat > "${WORK}/bin/screencapture" << 'EOF'
 #!/bin/sh
