@@ -63,12 +63,12 @@ for score in "$@"; do
       }
       sleep 1
     done
-    menu_ui -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${pid}) to true" \
+    menu_ui --frontmost "${pid}" \
       -e 'delay 1' > /dev/null
     seen=""
     for _ in 1 2 3 4; do
       sleep 2
-      title=$(menu_ui -e "tell application \"System Events\" to tell (first process whose unix id is ${pid}) to get name of menu bar item 2 of menu bar 1")
+      title=$(menu_ui --frontmost "${pid}" -e "tell application \"System Events\" to tell (first process whose unix id is ${pid}) to get name of menu bar item 2 of menu bar 1")
       readings=$((readings + 1))
       seen="${seen} ${title}"
       [ "${title}" = "${want}" ] || wrong=$((wrong + 1))

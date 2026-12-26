@@ -38,7 +38,7 @@ done
 sleep 5
 window_count=$(windows "${PID}")
 echo "before close: ${window_count} window"
-sh "${HERE}/tools/bounded-ui.sh" close-reopen -e "tell application \"System Events\" to tell (first process whose unix id is ${PID}) to click (first button of window 1 whose subrole is \"AXCloseButton\")" > /dev/null
+sh "${HERE}/tools/bounded-ui.sh" close-reopen --frontmost "${PID}" -e "tell application \"System Events\" to tell (first process whose unix id is ${PID}) to click (first button of window 1 whose subrole is \"AXCloseButton\")" > /dev/null
 sleep 5
 if kill -0 "${PID}" 2> /dev/null; then
   window_count=$(windows "${PID}")

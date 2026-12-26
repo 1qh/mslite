@@ -42,19 +42,19 @@ while :; do
 done
 sleep 5
 # the menu bar exists only for the frontmost app, so bring it forward before any menu click
-sh "${driver}" drive-play -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
+sh "${driver}" drive-play --frontmost "${PID}" \
   -e 'delay 2' > /dev/null
 # open each View menu item DRIVE_PANELS names (comma separated), so floating panels show as windows of their own
 panels=$(printf '%s\n' "${DRIVE_PANELS:-}" | tr ',' '\n')
 while IFS= read -r panel; do
   [ -n "${panel}" ] || continue
-  sh "${driver}" drive-play -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
+  sh "${driver}" drive-play --frontmost "${PID}" \
     -e 'delay 1' -e "tell application \"System Events\" to tell (first process whose unix id is ${PID}) to click menu item \"${panel}\" of menu 1 of menu bar item \"View\" of menu bar 1" < /dev/null > /dev/null
   sleep 2
 done << EOF
 ${panels}
 EOF
-sh "${driver}" drive-play -e "tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true" \
+sh "${driver}" drive-play --frontmost "${PID}" \
   -e 'delay 1' -e 'tell application "System Events" to key code 49' > /dev/null
 sleep "${PLAY_SECONDS}"
 count=0

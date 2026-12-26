@@ -42,7 +42,6 @@ while :; do
   sleep 1
 done
 sleep 3
-front="tell application \"System Events\" to set frontmost of (first process whose unix id is ${PID}) to true"
 menu="tell application \"System Events\" to tell (first process whose unix id is ${PID}) to click menu item \"Piano keyboard\" of menu 1 of menu bar item \"View\" of menu bar 1"
 # opening the keyboard moves keyboard focus off the score, so every keystroke below follows a click on an empty spot of
 # the score, which gives the score its focus back
@@ -51,11 +50,11 @@ origin=$(printf '%s\n' "${main}" | sed -E 's/.* at=([0-9.]+),([0-9.]+).*/\1 \2/'
 spot_x=$(printf '%s %s\n' "${size}" "${origin}" | awk -F'[x ]' '{printf "%d", $3 + $1 * 0.985}')
 spot_y=$(printf '%s %s\n' "${size}" "${origin}" | awk -F'[x ]' '{printf "%d", $(4) + $(2) * 0.9}')
 focus() {
-  sh "${driver}" keyboard-check "${HERE}/.build/ui-tools/click" "${spot_x}" "${spot_y}" < /dev/null
+  sh "${driver}" keyboard-check --frontmost "${PID}" click "${spot_x}" "${spot_y}" < /dev/null
   sleep 1
 }
-key() { sh "${driver}" keyboard-check -e "${front}" -e 'delay 0.5' -e "tell application \"System Events\" to ${1:?usage: key <AppleScript command>}" < /dev/null > /dev/null; }
-sh "${driver}" keyboard-check -e "${front}" -e 'delay 1' -e "${menu}" -e 'delay 2' < /dev/null > /dev/null
+key() { sh "${driver}" keyboard-check --frontmost "${PID}" -e 'delay 0.5' -e "tell application \"System Events\" to ${1:?usage: key <AppleScript command>}" < /dev/null > /dev/null; }
+sh "${driver}" keyboard-check --frontmost "${PID}" -e 'delay 1' -e "${menu}" -e 'delay 2' < /dev/null > /dev/null
 focus
 key "key code 49"
 sleep 3

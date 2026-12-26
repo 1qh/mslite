@@ -111,12 +111,9 @@ def launch_log(binary: pathlib.Path, score: pathlib.Path) -> tuple[str, bool]:
             raise RuntimeError(msg)
         time.sleep(SETTLE_SECONDS)
         logs = sorted((home / "mslite" / "logs").glob("*.log"))
-        front = (
-            f'tell application "System Events" to set frontmost of (first process whose unix id is {process.pid}) to true'
-        )
         command_q = 'tell application "System Events" to keystroke "q" using command down'
         request = subprocess.run(
-            [shutil.which("sh") or "sh", str(driver), "metronome-quit", "-e", front, "-e", "delay 1", "-e", command_q],
+            [shutil.which("sh") or "sh", str(driver), "metronome-quit", "--frontmost", str(process.pid), "-e", command_q],
             stdin=subprocess.DEVNULL,
             check=False,
         )

@@ -2,6 +2,56 @@
 set -eu
 action=${1:?usage: bounded-ui.sh action arguments...}
 shift
+if [ "${1:-}" = --frontmost ]; then
+  pid=${2:?missing target pid}
+  shift 2
+  case "${pid}" in
+    *[!0-9]*)
+      echo "${action}: invalid target pid" >&2
+      exit 2
+      ;;
+    *) ;;
+  esac
+  activate="tell application \"System Events\"
+    set targetProcess to first process whose unix id is ${pid}
+    set frontmost of targetProcess to true
+    set focusDeadline to (current date) + 5
+    repeat until frontmost of targetProcess
+      if (current date) ≥ focusDeadline then error \"process ${pid} did not become frontmost within 5 s\"
+      delay 0.1
+    end repeat
+  end tell"
+  case "${1:?missing UI command}" in
+    -e) set -- -e "${activate}" "$@" ;;
+    click | zoom)
+      sh "$0" "${action}" -e "${activate}" > /dev/null
+      set -- -l JavaScript -e '
+        ObjC.import("CoreGraphics")
+        function run([kind, x, y]) {
+          if (!Number.isInteger(Number(x)) || !Number.isInteger(Number(y))) throw Error("invalid screen point")
+          const point = $.CGPointMake(Number(x), Number(y))
+          const events = kind === "click" ? [$.kCGEventMouseMoved, $.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp] : [$.kCGEventMouseMoved]
+          for (const type of events) {
+            $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(null, type, point, 0))
+            delay(0.1)
+          }
+          if (kind === "zoom") {
+            for (let i = 0; i < 4; i++) {
+              delay(0.25)
+              const wheel = $.CGEventCreateScrollWheelEvent(null, $.kCGScrollEventUnitLine, 1, 1)
+              $.CGEventSetLocation(wheel, point)
+              $.CGEventSetFlags(wheel, $.kCGEventFlagMaskCommand)
+              $.CGEventPost($.kCGHIDEventTap, wheel)
+            }
+          }
+        }' "$@"
+      ;;
+    *)
+      echo "${action}: expected -e, click or zoom" >&2
+      exit 2
+      ;;
+  esac
+fi
 exec /usr/bin/python3 - "${action}" "$@" << 'PY'
 import shutil
 import subprocess

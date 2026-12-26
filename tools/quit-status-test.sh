@@ -96,12 +96,11 @@ case "$0" in
     done
     printf '%s\n' 'layer 0 1200x800 onscreen=true id=101 at=0,0 Score' 'layer 3 400x200 onscreen=true id=102 at=0,0 Navigator'
     ;;
-  */onscreen|*/click) ;;
+  */onscreen) ;;
   *) exit 2 ;;
 esac
 EOF
 cp "${WORK}/.build/ui-tools/windows" "${WORK}/.build/ui-tools/onscreen"
-cp "${WORK}/.build/ui-tools/windows" "${WORK}/.build/ui-tools/click"
 chmod +x "${WORK}/.build/ui-tools/"*
 cat > "${WORK}/bin/osascript" << 'EOF'
 #!/bin/sh
@@ -112,7 +111,11 @@ cat > "${WORK}/bin/screencapture" << 'EOF'
 #!/bin/sh
 set -eu
 for target do :; done
-case "${target}" in */after.png) printf '%s\n' moved > "${target}" ;; *) printf '%s\n' control > "${target}" ;; esac
+case "${target}" in
+  */pre-zoom.png) printf '%s\n' unzoomed > "${target}" ;;
+  */after.png) printf '%s\n' moved > "${target}" ;;
+  *) printf '%s\n' control > "${target}" ;;
+esac
 EOF
 cat > "${WORK}/bin/noop" << 'EOF'
 #!/bin/sh
