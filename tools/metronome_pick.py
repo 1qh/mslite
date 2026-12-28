@@ -11,6 +11,7 @@ import json
 import os
 import pathlib
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -66,6 +67,13 @@ def with_pick(score: pathlib.Path, out: pathlib.Path, resource: str | None) -> N
         target.writestr("audiosettings.json", json.dumps(settings))
 
 
+def _quit_remaining(process: subprocess.Popen[bytes] | None) -> None:
+    """Quit a test copy left running after a failed probe."""
+    if process is not None and process.poll() is None:
+        subprocess.run(["/bin/sh", str(HERE / "quit-app.sh"), str(process.pid)], check=True)
+        process.wait(timeout=QUIT_WAIT_SECONDS)
+
+
 def launch_log(binary: pathlib.Path, score: pathlib.Path) -> tuple[str, bool]:
     """Open a score in the app on an empty data folder, quit it, and return its log.
 
@@ -81,6 +89,8 @@ def launch_log(binary: pathlib.Path, score: pathlib.Path) -> tuple[str, bool]:
 
     """
     home = pathlib.Path(tempfile.mkdtemp())
+    process = None
+    previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         env = {**os.environ, "HOME": str(home), "TMPDIR": str(home)}
         process = subprocess.Popen(
@@ -106,7 +116,6 @@ def launch_log(binary: pathlib.Path, score: pathlib.Path) -> tuple[str, bool]:
             if not shown:
                 time.sleep(1)
         if not shown:
-            subprocess.run([shutil.which("sh") or "sh", str(HERE / "quit-app.sh"), str(process.pid)], check=False)
             msg = f"the app showed no score window within {LOG_WAIT_SECONDS} s"
             raise RuntimeError(msg)
         time.sleep(SETTLE_SECONDS)
@@ -136,6 +145,8 @@ def launch_log(binary: pathlib.Path, score: pathlib.Path) -> tuple[str, bool]:
             raise RuntimeError(msg)
         return logs[0].read_text(encoding="utf-8", errors="replace"), quit_status == 0
     finally:
+        signal.signal(signal.SIGTERM, previous)
+        _quit_remaining(process)
         shutil.rmtree(home, ignore_errors=True)
 
 

@@ -20,6 +20,7 @@ sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
 # osascript calls keep the shell's own, or System Events loses the process's menu bar
 FRESH=$(mktemp -d)
 mkdir -p "${SHOTS}"
+. "${HERE}/tools/quit-on-exit.sh"
 HOME="${FRESH}" TMPDIR="${FRESH}" "${BINARY}" "${SCORE}" < /dev/null > "${SHOTS}/app.log" 2>&1 &
 PID=$!
 # the score window sits at layer 0 and floating panels at layer 3
@@ -35,7 +36,7 @@ while :; do
   now=$(date +%s)
   [ "${now}" -le "${deadline}" ] || {
     echo "no window within 60 s" >&2
-    if kill -0 "${PID}" 2> /dev/null; then kill "${PID}"; fi
+
     exit 1
   }
   sleep 1
@@ -46,11 +47,36 @@ sh "${driver}" drive-play --frontmost "${PID}" \
   -e 'delay 2' > /dev/null
 # open each View menu item DRIVE_PANELS names (comma separated), so floating panels show as windows of their own
 panels=$(printf '%s\n' "${DRIVE_PANELS:-}" | tr ',' '\n')
+panel_ids() {
+  printf '%s\n' "${1?missing window listing}" | awk '$2 == 3 && $6 ~ /^id=[1-9][0-9]*$/ {print substr($6,4)}'
+}
+expected=0
+requested=''
+shown=$(onscreen)
+main_id=$(printf '%s\n' "${shown}" | awk '$2 == 0 && $6 ~ /^id=[1-9][0-9]*$/ {print substr($6,4); exit}')
+[ -n "${main_id}" ] || {
+  echo 'no score window before opening panels' >&2
+  exit 1
+}
+previous=$(panel_ids "${shown}")
 while IFS= read -r panel; do
   [ -n "${panel}" ] || continue
+  expected=$((expected + 1))
   sh "${driver}" drive-play --frontmost "${PID}" \
     -e 'delay 1' -e "tell application \"System Events\" to tell (first process whose unix id is ${PID}) to click menu item \"${panel}\" of menu 1 of menu bar item \"View\" of menu bar 1" < /dev/null > /dev/null
   sleep 2
+  shown=$(onscreen)
+  current=$(panel_ids "${shown}")
+  opened=$(printf '%s\n' "${current}" | awk -v old="${previous}" 'BEGIN {split(old,a); for(i in a) seen[a[i]]=1} NF && !($1 in seen) {print}')
+  case "${opened}" in
+    '' | *[!0-9]*)
+      echo "${panel}: expected one new floating window, found ids: ${opened:-none}" >&2
+      exit 1
+      ;;
+    *) ;;
+  esac
+  requested="${requested} ${opened}"
+  previous=${current}
 done << EOF
 ${panels}
 EOF
@@ -58,19 +84,32 @@ sh "${driver}" drive-play --frontmost "${PID}" \
   -e 'delay 1' -e 'tell application "System Events" to key code 49' > /dev/null
 sleep "${PLAY_SECONDS}"
 count=0
+captured=0
+score=0
 shown=$(onscreen)
 ids=$(printf '%s\n' "${shown}" | sed -n 's/.* id=\([0-9]*\).*/\1/p')
 for id in ${ids}; do
   count=$((count + 1))
   sh "${driver}" drive-play screencapture -x -o -l "${id}" "${SHOTS}/window-${count}.png"
   sips -Z 1600 "${SHOTS}/window-${count}.png" --out "${SHOTS}/window-${count}.png" > /dev/null
+  [ -s "${SHOTS}/window-${count}.png" ] || exit 1
+  case "${requested} " in
+    *" ${id} "*) captured=$((captured + 1)) ;;
+    *) ;;
+  esac
+  if [ "${id}" = "${main_id}" ]; then score=1; fi
 done
+if [ "${captured}" -ne "${expected}" ] || [ "${score}" -ne 1 ]; then
+  echo "captured ${captured} of ${expected} requested panels and ${count} windows total: ${DRIVE_PANELS:-}" >&2
+  exit 1
+fi
 # every window, floating panels above all, must lie inside the screen's visible area, where a capture of the window
 # alone cannot tell
 placed=0
 sh "${driver}" onscreen "${HERE}/.build/ui-tools/onscreen" "${PID}" > "${SHOTS}/onscreen.txt" 2>&1 || placed=1
 quit=0
 sh "${HERE}/quit-app.sh" "${PID}" || quit=$?
+PID=''
 rm -rf "${FRESH}"
 [ "${quit}" -eq 0 ] || exit "${quit}"
 [ "${placed}" -eq 0 ] || {

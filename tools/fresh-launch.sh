@@ -15,6 +15,7 @@ SCORE=${2:?usage: fresh-launch.sh <mscore binary> <score>}
 HERE=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
 FRESH=$(mktemp -d)
+. "${HERE}/tools/quit-on-exit.sh"
 HOME="${FRESH}" TMPDIR="${FRESH}" "${BINARY}" "${SCORE}" < /dev/null > /dev/null 2>&1 &
 PID=$!
 deadline=$(($(date +%s) + 60))
@@ -30,7 +31,7 @@ while [ -z "${log}" ]; do
   sleep 1
 done
 if [ -z "${log}" ]; then
-  if kill -0 "${PID}" 2> /dev/null; then kill "${PID}"; fi
+
   rm -rf "${FRESH}"
   echo "the app wrote no log within 60 s" >&2
   exit 1
@@ -42,6 +43,7 @@ windows=$(printf '%s\n' "${rows}" | awk '$1 == "layer" && $2 == 0 && $4 == "onsc
 count=$(printf '%s\n' "${windows}" | awk 'NF {count++} END {print count+0}')
 quit=0
 sh "${HERE}/quit-app.sh" "${PID}" || quit=$?
+PID=''
 rm -rf "${FRESH}"
 if [ "${quit}" -ne 0 ]; then
   echo "the app ignored its quit: a dialog was open" >&2

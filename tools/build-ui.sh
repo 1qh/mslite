@@ -17,6 +17,9 @@ if not compiler:
 deadline = time.monotonic() + 180
 try:
     output.mkdir(parents=True, exist_ok=True)
+    for target in output.iterdir():
+        if target.is_file() and not (tools / f'{target.name}.swift').is_file():
+            target.unlink()
     for source in sorted(tools.glob('*.swift')):
         target = output / source.stem
         if shutil.which(str(target)) and target.stat().st_mtime_ns >= source.stat().st_mtime_ns:

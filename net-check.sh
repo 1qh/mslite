@@ -13,6 +13,8 @@ script_dir=$(dirname -- "$0")
 sh "${script_dir}/tools/test-app.sh" "${BINARY}" "${SCORE}"
 SECONDS_TO_WATCH=${3:-45}
 FOUND=$(mktemp)
+HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+. "${HERE}/tools/quit-on-exit.sh"
 HOME="${APP_HOME}" TMPDIR="${APP_HOME}" "${BINARY}" "${SCORE}" < /dev/null > /dev/null 2>&1 &
 PID=$!
 # watch for at least SECONDS_TO_WATCH and at least 1 sample every 2 s of it; a loaded machine samples slower, so the
@@ -42,6 +44,7 @@ while :; do
 done
 script_dir=$(dirname "$0")
 sh "${script_dir}/quit-app.sh" "${PID}"
+PID=''
 # a loaded machine makes each lsof call take seconds, and a window sampled a handful of times proves little
 if [ "${samples}" -lt "${MIN_SAMPLES}" ]; then
   echo "only ${samples} samples in $((4 * SECONDS_TO_WATCH)) s, fewer than ${MIN_SAMPLES}: the machine is too loaded to judge the network" >&2

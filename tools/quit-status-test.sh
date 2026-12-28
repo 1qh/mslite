@@ -8,9 +8,9 @@ script_dir=$(dirname -- "$0")
 HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
 SOURCE=${1:-${HERE}}
 python3 - "${SOURCE}" << 'PY'
-import os
 import pathlib
 import re
+import subprocess
 import sys
 
 if len(sys.argv) != 2:
@@ -20,17 +20,18 @@ known = {
     "net-check.sh", "window-check.sh", "tools/drive-play.sh", "tools/navigator-click.sh",
     "tools/menu-title.sh", "tools/close-reopen.sh", "tools/fresh-launch.sh",
     "tools/keyboard-check.sh", "tools/isolation-check.sh",
+    "tools/quit-on-exit.sh",
 }
 seen = set()
-for base, dirs, names in os.walk(root):
-    dirs[:] = [name for name in dirs if name not in {".git", ".build", ".venv", "node_modules", "__pycache__"}]
-    for name in names:
-        if not name.endswith(".sh"):
-            continue
-        path = pathlib.Path(base) / name
-        text = path.read_text()
-        if re.search(r"(?m)^[^#\n]*\bsh\s+[^\n]*quit-app\.sh", text):
-            seen.add(path.relative_to(root).as_posix())
+# tracked and untracked-but-not-ignored scripts: new callers count, gitignored scratch never does
+listed = subprocess.run(["git", "-C", str(root), "ls-files", "-co", "--exclude-standard", "-z", "--", "*.sh"],
+                        capture_output=True, check=True).stdout.decode().split("\0")
+for relative in filter(None, listed):
+    path = root / relative
+    if not path.is_file():
+        continue
+    if re.search(r"(?m)^[^#\n]*\bsh\s+[^\n]*quit-app\.sh", path.read_text()):
+        seen.add(relative)
 unknown = sorted(seen - known)
 if unknown:
     sys.stderr.write(f"unclassified quit callers: {len(unknown)}; add a refusal fixture: {unknown[:5]}\n")
@@ -59,6 +60,7 @@ cleanup() {
 trap 'cleanup "$?"' EXIT
 mkdir -p "${WORK}/tools" "${WORK}/bin" "${WORK}/.venv/bin" "${WORK}/App.app/Contents/MacOS"
 cp "${SOURCE}/tools/bounded-ui.sh" "${WORK}/tools/"
+cp "${SOURCE}/tools/quit-on-exit.sh" "${WORK}/tools/"
 for script in drive-play navigator-click menu-title close-reopen; do
   cp "${SOURCE}/tools/${script}.sh" "${WORK}/tools/"
 done
@@ -102,6 +104,12 @@ esac
 EOF
 cp "${WORK}/.build/ui-tools/windows" "${WORK}/.build/ui-tools/onscreen"
 chmod +x "${WORK}/.build/ui-tools/"*
+code=0
+sh -c 'HERE=$1; . "${HERE}/tools/quit-on-exit.sh"; /bin/sleep 60 & PID=$!; exit 1' sh "${WORK}" || code=$?
+[ "${code}" -eq 3 ] || {
+  echo "exit cleanup returned ${code}, expected 3" >&2
+  exit 1
+}
 cat > "${WORK}/bin/osascript" << 'EOF'
 #!/bin/sh
 set -eu

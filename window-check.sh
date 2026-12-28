@@ -24,6 +24,8 @@ ${BINARY}
 esac
 MARK=$(mktemp)
 sleep 1
+HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+. "${HERE}/tools/quit-on-exit.sh"
 HOME="${APP_HOME}" TMPDIR="${APP_HOME}" "${BINARY}" "${SCORE}" < /dev/null > /dev/null 2>&1 &
 PID=$!
 deadline=$(($(date +%s) + 60))
@@ -52,6 +54,7 @@ while [ -z "${verdict}" ]; do
   sleep 1
 done
 sh "$(dirname "$0")/quit-app.sh" "${PID}"
+PID=''
 rm -f "${MARK}"
 case ${verdict} in
   ok) echo ok ;;

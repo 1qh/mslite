@@ -16,8 +16,9 @@ HERE=$(CDPATH='' cd -- "${script_dir}/.." && pwd)
 sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
 LISTENER_HOME=$(mktemp -d)
 SHARED_HOME=$(mktemp -d)
+. "${HERE}/tools/quit-on-exit.sh"
 HOME="${LISTENER_HOME}" "${BINARY}" "${SCORE}" < /dev/null > /dev/null 2>&1 &
-LISTENER=$!
+PID=$!
 now=$(date +%s)
 deadline=$((now + 60))
 log=""
@@ -25,7 +26,7 @@ while [ -z "${log}" ]; do
   now=$(date +%s)
   [ "${now}" -le "${deadline}" ] || {
     echo "the listening copy wrote no log within 60 s" >&2
-    if kill -0 "${LISTENER}" 2> /dev/null; then kill "${LISTENER}"; fi
+
     exit 1
   }
   if [ -d "${LISTENER_HOME}/mslite/logs" ]; then
@@ -38,15 +39,17 @@ sleep 10
 messages() { awk '/MultiProcessProvider::onMsg/ {count++} END {print count+0}' "${log}"; }
 start=$(messages)
 HOME="${SHARED_HOME}" "${BINARY}" "${SCORE}" < /dev/null > /dev/null 2>&1 &
-SHARED=$!
+SECOND_PID=$!
 sleep 20
-sh "${HERE}/quit-app.sh" "${SHARED}"
+sh "${HERE}/quit-app.sh" "${SECOND_PID}"
+SECOND_PID=''
 sleep 2
 shared=$(messages)
 sh "${HERE}/tools/fresh-launch.sh" "${BINARY}" "${SCORE}"
 sleep 2
 isolated=$(messages)
-sh "${HERE}/quit-app.sh" "${LISTENER}"
+sh "${HERE}/quit-app.sh" "${PID}"
+PID=''
 rm -rf "${LISTENER_HOME}" "${SHARED_HOME}"
 if [ "${shared}" -le "${start}" ]; then
   echo "the control failed: a launch sharing the temp folder sent the listener nothing (${start} then ${shared})" >&2

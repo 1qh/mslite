@@ -12,10 +12,16 @@ APP_HOME=$(mktemp -d)
 sh "$(dirname -- "$0")/tools/test-app.sh" "${BINARY}" "${SCORE}"
 OUT=$(mktemp -d)
 failed=""
+HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+. "${HERE}/tools/quit-on-exit.sh"
+check_home=${APP_HOME}
 for format in pdf mpos mid musicxml mscz; do
-  if ! HOME="${APP_HOME}" TMPDIR="${APP_HOME}" "${BINARY}" -o "${OUT}/check.${format}" "${SCORE}" < /dev/null > /dev/null 2>&1 || [ ! -s "${OUT}/check.${format}" ]; then
+  HOME="${APP_HOME}" TMPDIR="${APP_HOME}" "${BINARY}" -o "${OUT}/check.${format}" "${SCORE}" < /dev/null > /dev/null 2>&1 &
+  PID=$!
+  if ! wait "${PID}" || [ ! -s "${OUT}/check.${format}" ]; then
     failed="${failed} ${format}"
   fi
+  PID=''
 done
 rm -rf "${OUT}"
 if [ -n "${failed}" ]; then

@@ -18,6 +18,7 @@ windows() {
   rows=$(sh "${HERE}/tools/bounded-ui.sh" windows "${HERE}/.build/ui-tools/windows" "${1:?usage: windows <pid>}")
   printf '%s\n' "${rows}" | awk '$1 == "layer" && $2 == 0 && $4 == "onscreen=true" {count++} END {print count+0}'
 }
+. "${HERE}/tools/quit-on-exit.sh"
 HOME="${FRESH}" TMPDIR="${FRESH}" "${APP}/Contents/MacOS/mscore" "${SCORE}" < /dev/null > /dev/null 2>&1 &
 PID=$!
 now=$(date +%s)
@@ -30,7 +31,7 @@ while :; do
   now=$(date +%s)
   [ "${now}" -le "${deadline}" ] || {
     echo "no window within 60 s" >&2
-    if kill -0 "${PID}" 2> /dev/null; then kill "${PID}"; fi
+
     exit 1
   }
   sleep 1
@@ -55,15 +56,15 @@ entries=$(find "${FRESH}/mslite" -mindepth 1 -maxdepth 1 -exec basename {} \;)
 printf '%s\n' "${entries}" | tr '\n' ' '
 echo
 HOME="${FRESH}" TMPDIR="${FRESH}" "${APP}/Contents/MacOS/mscore" < /dev/null > /dev/null 2>&1 &
-AGAIN=$!
+SECOND_PID=$!
 sleep 15
 quit=0
-if kill -0 "${AGAIN}" 2> /dev/null; then
-  window_count=$(windows "${AGAIN}")
+if kill -0 "${SECOND_PID}" 2> /dev/null; then
+  window_count=$(windows "${SECOND_PID}")
   echo "reopen: process alive, ${window_count} window"
-  rows=$(sh "${HERE}/tools/bounded-ui.sh" windows "${HERE}/.build/ui-tools/windows" "${AGAIN}")
+  rows=$(sh "${HERE}/tools/bounded-ui.sh" windows "${HERE}/.build/ui-tools/windows" "${SECOND_PID}")
   printf '%s\n' "${rows}" | grep "onscreen=true"
-  if sh "${HERE}/quit-app.sh" "${AGAIN}"; then
+  if sh "${HERE}/quit-app.sh" "${SECOND_PID}"; then
     echo "reopen: quit cleanly"
   else
     quit=$?

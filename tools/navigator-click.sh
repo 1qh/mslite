@@ -17,6 +17,7 @@ driver="${HERE}/tools/bounded-ui.sh"
 sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
 mkdir -p "${OUT}"
 FRESH=$(mktemp -d)
+. "${HERE}/tools/quit-on-exit.sh"
 HOME="${FRESH}" TMPDIR="${FRESH}" "${BINARY}" "${SCORE}" < /dev/null > "${OUT}/app.log" 2>&1 &
 PID=$!
 window() {
@@ -31,20 +32,10 @@ while :; do
   now=$(date +%s)
   [ "${now}" -le "${deadline}" ] || {
     echo "no score window within 60 s" >&2
-    sh "${HERE}/quit-app.sh" "${PID}"
     exit 1
   }
   sleep 1
 done
-cleanup() {
-  result=$?
-  if [ "${quit_done}" -eq 0 ]; then
-    sh "${HERE}/quit-app.sh" "${PID}" || result=$?
-  fi
-  exit "${result}"
-}
-quit_done=0
-trap cleanup EXIT
 main_id=$(printf '%s\n' "${main}" | sed -E 's/.* id=([0-9]+) .*/\1/')
 sh "${driver}" navigator-click --frontmost "${PID}" -e 'delay 2' > /dev/null
 sh "${driver}" navigator-click screencapture -x -o -l "${main_id}" "${OUT}/pre-zoom.png"
@@ -81,8 +72,7 @@ sh "${driver}" navigator-click --frontmost "${PID}" \
 navigator=$(window 3)
 [ -n "${navigator}" ] || {
   echo "the Navigator opened no floating window" >&2
-  sh "${HERE}/quit-app.sh" "${PID}"
-  quit_done=1
+
   exit 1
 }
 size=$(printf '%s\n' "${navigator}" | awk '{print $3}')
@@ -101,7 +91,8 @@ sh "${driver}" navigator-click --frontmost "${PID}" -e 'delay 1' \
 sh "${driver}" navigator-click screencapture -x -o -l "${main_id}" "${OUT}/after.png"
 quit=0
 sh "${HERE}/quit-app.sh" "${PID}" || quit=$?
-quit_done=1
+PID=''
+
 rm -rf "${FRESH}"
 [ "${quit}" -eq 0 ] || exit "${quit}"
 # a QML binding that names something absent logs a TypeError or ReferenceError and leaves its control dead

@@ -16,15 +16,10 @@ driver="${HERE}/tools/bounded-ui.sh"
 sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
 mkdir -p "${OUT}"
 FRESH=$(mktemp -d)
+. "${HERE}/tools/quit-on-exit.sh"
+check_home=${FRESH}
 HOME="${FRESH}" TMPDIR="${FRESH}" "${BINARY}" "${SCORE}" < /dev/null > "${OUT}/app.log" 2>&1 &
 PID=$!
-cleanup() {
-  result=$?
-  sh "${HERE}/quit-app.sh" "${PID}" || result=$?
-  rm -rf "${FRESH}" || result=$?
-  exit "${result}"
-}
-trap cleanup EXIT
 window() {
   rows=$(sh "${HERE}/tools/bounded-ui.sh" windows "${HERE}/.build/ui-tools/windows" "${PID}")
   printf '%s\n' "${rows}" | awk '$(1) == "layer" && $(2) == 0 && $(4) == "onscreen=true" {print; exit}'

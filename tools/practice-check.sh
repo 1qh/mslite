@@ -18,7 +18,8 @@ sh "${HERE}/tools/test-app.sh" "${BINARY}" "${SCORE}"
 mkdir -p "${OUT}"
 OUT=$(CDPATH='' cd -- "${OUT}" && pwd)
 FRESH=$(mktemp -d)
-trap 'rm -rf "${FRESH}"' EXIT
+. "${HERE}/tools/quit-on-exit.sh"
+check_home=${FRESH}
 mkdir -p "${FRESH}/mslite"
 cp -R "${HOME}/mslite/SoundFonts" "${FRESH}/mslite/"
 pick() {
@@ -34,7 +35,8 @@ staff=$(pick OrchestraRound 22 28 PianoLayer)
 picks="{\"chords\":${chords},\"metronome\":${metronome},\"position/1\":${staff},\"position/2\":${staff}}"
 defaults write org.musescore.MuseScoreLite.test playback.mixer.rememberedTrackInputs -string "${picks}"
 VIDEO="${OUT}/practice.mp4"
-ffmpeg -v error -f lavfi -i anullsrc=r=48000:cl=mono -t 1 -c:a pcm_s16le "${FRESH}/vocal.wav"
+ffmpeg -v error -f lavfi -i 'sine=f=997:r=48000:d=1' -f lavfi -i 'sine=f=1733:r=48000:d=1' \
+  -filter_complex 'concat=n=2:v=0:a=1,adelay=4000' -c:a pcm_s16le "${FRESH}/vocal.wav"
 python3 - "${VIDEO}" "${FRESH}/vocal.wav" "${FRESH}/vocal.json" << 'PY'
 import json
 import pathlib
@@ -42,14 +44,41 @@ import sys
 video, vocal, output = sys.argv[1:]
 pathlib.Path(output).write_text(json.dumps({video: {'file': vocal, 'gain_db': 0}}))
 PY
-HOME="${FRESH}" TMPDIR="${FRESH}" MUSE_VOCAL_MIXES="${FRESH}/vocal.json" "${BINARY}" --view-mode practice -o "${VIDEO}" "${SCORE}" < /dev/null > "${OUT}/app.log" 2>&1 || {
+HOME="${FRESH}" TMPDIR="${FRESH}" MUSE_VOCAL_MIXES="${FRESH}/vocal.json" "${BINARY}" --view-mode practice -o "${VIDEO}" "${SCORE}" < /dev/null > "${OUT}/app.log" 2>&1 &
+PID=$!
+wait "${PID}" || {
   echo "the practice export failed; its log: ${OUT}/app.log" >&2
   exit 1
 }
+PID=''
 grep -q 'Vocal mixed:' "${OUT}/app.log" || {
   echo "the practice export did not mix its vocal fixture: ${OUT}/app.log" >&2
   exit 1
 }
+ffmpeg -v error -t 20 -i "${VIDEO}" -vn -ac 1 -ar 8000 -f s16le "${FRESH}/voice.raw"
+python3 - "${FRESH}/voice.raw" << 'PY'
+import array
+import cmath
+import pathlib
+import sys
+
+_, recording = sys.argv
+samples = array.array('h', pathlib.Path(recording).read_bytes())
+size = 2000
+def levels(hz):
+    wave = [cmath.exp(-2j * cmath.pi * hz * n / 8000) for n in range(size)]
+    return [abs(sum(x * y for x, y in zip(samples[i:i+size], wave))) * 2 / size
+            for i in range(0, len(samples) - size + 1, size)]
+
+first, second = levels(997), levels(1733)
+for start in range(16, len(first) - 6):
+    if all(first[i] > max(500, 4 * first[i+4]) and second[i+4] > max(500, 4 * second[i])
+           for i in range(start, start + 3)):
+        print(f'vocal tones 997 and 1733 Hz at {start / 4:g} s')
+        break
+else:
+    sys.exit('the practice audio lacks the vocal fixture tones')
+PY
 ffprobe -v error -show_entries stream=codec_name,codec_tag_string,width,height -of csv=p=0 "${VIDEO}" > "${OUT}/streams.txt"
 streams=$(tr '\n' ' ' < "${OUT}/streams.txt")
 case "${streams}" in
