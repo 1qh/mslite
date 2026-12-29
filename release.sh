@@ -91,14 +91,15 @@ BRANCH=${MSCORE_BRANCH:-$(echo "${LATEST#v}" | cut -d. -f1-2)}
 if [ ! -d "${SRC}/.git" ]; then
   git clone -q --single-branch --branch lite "https://github.com/${FORK}.git" "${SRC}"
 fi
-git -C "${SRC}" fetch --no-tags "${UPSTREAM}" "refs/heads/${BRANCH}:refs/remotes/upstream/${BRANCH}"
+git -C "${SRC}" fetch --no-tags "${UPSTREAM}" "+refs/heads/${BRANCH}:refs/remotes/upstream/${BRANCH}"
 HEAD_SHA=$(git -C "${SRC}" rev-parse "refs/remotes/upstream/${BRANCH}^{commit}")
 SHORT=$(git -C "${SRC}" rev-parse --short=8 "${HEAD_SHA}")
 sh "${HERE}/tools/rebase-lite.sh" "${SRC}" "${HEAD_SHA}" "${FAILED}" "${BRANCH}"
 LITE_SHA=$(git -C "${SRC}" rev-parse lite)
 NOTES_DIR="${HERE}/.build/notes/${SHORT}/${LITE_SHA}"
 mkdir -p "${NOTES_DIR}"
-git -C "${SRC}" fetch --no-tags "https://github.com/${FORK}.git" refs/heads/lite:refs/remotes/origin/lite
+# a tracking ref mirrors the fork: each release rewrites lite, so the update is never a fast-forward
+git -C "${SRC}" fetch --no-tags "https://github.com/${FORK}.git" +refs/heads/lite:refs/remotes/origin/lite
 PREVIOUS_TAG=$(gh release view --repo "${FORK}" --json tagName --jq .tagName)
 git -C "${SRC}" fetch --no-tags "https://github.com/${FORK}.git" "+refs/tags/${PREVIOUS_TAG}:refs/mslite/previous-release"
 if python3 "${HERE}/tools/footprint.py" "${SRC}" "${HEAD_SHA}" lite refs/remotes/origin/lite --release refs/mslite/previous-release --manifest "${NOTES_DIR}/footprint-ranges.json" > "${NOTES_DIR}/footprint.json" 2> "${NOTES_DIR}/footprint.log" \
